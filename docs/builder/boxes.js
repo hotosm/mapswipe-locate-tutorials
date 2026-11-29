@@ -1435,6 +1435,9 @@ function renameValue() {
   const rename = renamedValue(before, state.committedValues);
   if (!rename) return;
   const onTiles = new Set([...state.objects.values()].flat());
+  // A Label-tab record whose label is gone can never be undone, so it is dropped and can't block the rename.
+  const reachable = new Set([...onTiles, ...(state.cleared?.objects ?? [])]);
+  state.labelUndo = state.labelUndo.filter((record) => reachable.has(record.items[0].object));
   // Labels held for Undo or for restoring a cleared tile are renamed too, so bringing them back doesn't bring back a value that is gone.
   const records = [...state.mapUndo, ...state.labelUndo];
   const held = new Set([...onTiles, ...(state.cleared?.objects ?? []), ...records.flatMap((record) => record.items.map((item) => item.object))]);
