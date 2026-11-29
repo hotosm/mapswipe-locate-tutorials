@@ -11,7 +11,7 @@ import { loadProject } from "./results-file.js";
 import { foldSetup, setStatus } from "./setup-card.js";
 import { createTileMap } from "./boxes-map.js";
 import { createTileZoom } from "./boxes-zoom.js";
-import { DRAG_PIXELS, HAND_DRAWN, TILE_PIXELS, LABEL_PROPERTIES, areaObjectsKey, areaTiles, attributeValues, boxOutline, cellRectangle, clampedCorners, datasetCounts, detailTiles, detailImage, dragBox, isDrag, isOutsideImage, keepsDrawnShape, keptTiles, keyAction, projectTiles, withSavedTiles, tilesFileViewed, tilesGeojson, ringOnTiles, fileSettings, labelSettings, legacyKeys, mergedSaves, placedLabels, labelsGeojson, largestRing, lonLatToPixel, markedAreaEdges, maskBox, mergedSelection, setStep, belowShareCells, markedAreaLines, objectsWithoutValue, keptSettings, fileAttribute, labelledTiles, namesOtherImagery, parseTileTemplate, renamedValue, renameLabels, remembered, polygonRings, rectangleFromSide, restoredObjects, rotatedBox, savedObjectsKey, targetProgress, tileGrid, valueCounts, valueForKey, valueSummary } from "./boxes-tools.js";
+import { DRAG_PIXELS, HAND_DRAWN, TILE_PIXELS, LABEL_PROPERTIES, areaObjectsKey, areaTiles, attributeValues, boxOutline, cellRectangle, clampedCorners, datasetCounts, detailTiles, detailImage, dragBox, isDrag, isOutsideImage, keepsDrawnShape, keptTiles, keyAction, projectTiles, withSavedTiles, tilesFileViewed, tilesGeojson, ringOnTiles, fileSettings, labelSettings, legacyKeys, mergedSaves, placedLabels, labelsGeojson, largestRing, lonLatToPixel, markedAreaEdges, maskBox, mergedSelection, setStep, belowShareCells, markedAreaLines, objectsWithoutValue, keptSettings, fileAttribute, labelledTiles, namesOtherImagery, parseTileTemplate, renamedValue, renameLabels, repeatedValue, remembered, polygonRings, rectangleFromSide, restoredObjects, rotatedBox, savedObjectsKey, targetProgress, tileGrid, valueCounts, valueForKey, valueSummary } from "./boxes-tools.js";
 
 // The model runs in a worker, so reading the next tile ahead leaves the page free for taps (https://onnxruntime.ai/docs/api/js/interfaces/Env.WebAssemblyFlags.html).
 env.backends.onnx.wasm.proxy = true;
@@ -24,11 +24,11 @@ const clipToTile = (ring) => bboxClip({ type: "Polygon", coordinates: [ring] }, 
 // One pixel keeps the label files small; on 36 Freetown objects the outline area changed by at most 2%.
 const OUTLINE_TOLERANCE = 1;
 const TARGET_OBJECTS = 1000;
-// One colour per attribute value on the tile; grey marks a label without a listed value.
+// One colour per attribute value on the tile; black marks a label without a listed value.
 const VALUE_COLOURS = ["#d73f3f", "#2f7fe0", "#f08c00", "#8e44d6", "#1e3a8a", "#e0559c", "#00a3a3", "#8a6d3b"];
-const NO_VALUE_COLOUR = "#9aa0a6";
+const NO_VALUE_COLOUR = "#000000";
 
-const state = { tiles: [], allTiles: [], index: 0, objects: new Map(), viewed: new Set(), images: new Map(), prompts: new Map(), results: null, cleared: null, name: "", projectName: "", identity: "", threshold: 0, allMapped: false, area: null, storageKey: "", claimedKey: "", releaseTab: null, source: null, saving: null, saveWanted: false, modelId: "", modelName: "", model: null, processor: null, prompt: null, drag: null, side: null, pointer: null, busy: false, value: "", open: false, map: null, zoom: 1, mapEdit: false, mapSide: false, picked: [], tileSet: [], mapUndo: [], mapVersion: 0, committedValues: [], committedPick: "", reservedShown: false };
+const state = { tiles: [], allTiles: [], index: 0, objects: new Map(), viewed: new Set(), images: new Map(), prompts: new Map(), results: null, cleared: null, name: "", projectName: "", identity: "", threshold: 0, allMapped: false, area: null, storageKey: "", claimedKey: "", releaseTab: null, source: null, saving: null, saveWanted: false, modelId: "", modelName: "", model: null, processor: null, prompt: null, drag: null, side: null, pointer: null, busy: false, value: "", open: false, map: null, zoom: 1, mapEdit: false, mapSide: false, picked: [], tileSet: [], mapUndo: [], labelUndo: [], queued: null, editOnReturn: false, mapVersion: 0, committedValues: [], committedPick: "", reservedShown: false };
 const element = (id) => document.getElementById(id);
 const tileCanvas = element("tile-canvas");
 const boxCanvas = element("box-canvas");
@@ -42,8 +42,12 @@ function outputMode() {
   return document.querySelector('input[name="mode"]:checked').value;
 }
 
+// An outline never changes once made, so its box is worked out once; the Boxes map redraws every label on each edit.
+const cornersByOutline = new WeakMap();
+
 function orientedCorners(outline) {
-  return clampedCorners(rotatedBox(convex({ type: "Polygon", coordinates: [outline] }).geometry.coordinates[0], PIXELS), PIXELS);
+  if (!cornersByOutline.has(outline)) cornersByOutline.set(outline, clampedCorners(rotatedBox(convex({ type: "Polygon", coordinates: [outline] }).geometry.coordinates[0], PIXELS), PIXELS));
+  return cornersByOutline.get(outline);
 }
 
 function closedRing(corners) {
@@ -110,7 +114,7 @@ function showValueTable(list, counts) {
   if (table.hidden) return;
   const missing = objectsWithoutValue(state.tiles, state.objects, list);
   const rows = list.map((value, index) => [value, counts[index], VALUE_COLOURS[index]]);
-  if (missing > 0) rows.push(["Without a value", missing, NO_VALUE_COLOUR]);
+  if (missing > 0) rows.push(["<Null>", missing, NO_VALUE_COLOUR]);
   table.tBodies[0].replaceChildren(...rows.map(([name, count, colour]) => {
     const row = document.createElement("tr");
     const swatch = document.createElement("span");
@@ -230,10 +234,14 @@ async function work(task) {
   try {
     await task();
   } catch (error) {
+    state.queued = null;
     showError(error);
   } finally {
     state.busy = false;
     updateControls();
+    const queued = state.queued;
+    state.queued = null;
+    if (queued) runAction(queued);
   }
 }
 
@@ -310,7 +318,7 @@ async function readSaved(key) {
 async function loadImage(url) {
   const message = `An imagery tile failed to load: ${url}`;
   const response = await fetch(url).catch((error) => {
-    throw new Error(message, { cause: error });
+    throw new Error(`${message}. Check the connection. If the URL opens in a new tab, its server doesn't let other sites load its tiles.`, { cause: error });
   });
   if (!response.ok) {
     if (isOutsideImage(response.status, await response.text())) return null;
@@ -453,7 +461,7 @@ function drawRotated(start, end) {
     setStatus("That box is outside the tile. Draw it on the tile.");
     return;
   }
-  currentObjects().push({ outline, source: HAND_DRAWN, ...newValue() });
+  addLabel(currentObjects(), { outline, source: HAND_DRAWN, ...newValue() }, currentTile().id);
   afterChange(`Drawn by hand. ${objectCount()}`);
 }
 
@@ -477,8 +485,10 @@ boxCanvas.addEventListener("pointerup", (event) => {
   const box = isDrag(start, end) ? dragBox(start, end, PIXELS) : null;
   const point = box ? [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] : start;
   const objects = currentObjects();
+  const tileId = currentTile().id;
   const tapped = !box && values().length > 0 ? labelAt(start) : undefined;
   if (tapped) {
+    if (tapped.value !== state.value) state.labelUndo.push({ kind: "value", tileId, items: [{ object: tapped, value: tapped.value }] });
     tapped.value = state.value;
     afterChange(`Set to ${attributeName()}: ${state.value}. ${objectCount()}`);
     return;
@@ -488,7 +498,7 @@ boxCanvas.addEventListener("pointerup", (event) => {
       setStatus(toolHint());
       return;
     }
-    objects.push({ outline: boxOutline(box), source: HAND_DRAWN, ...newValue() });
+    addLabel(objects, { outline: boxOutline(box), source: HAND_DRAWN, ...newValue() }, tileId);
     afterChange(`Drawn by hand. ${objectCount()}`);
     return;
   }
@@ -498,10 +508,15 @@ boxCanvas.addEventListener("pointerup", (event) => {
     drawObjects();
     await nextPaint();
     const object = await findObject({ point, box });
-    if (object) objects.push({ ...object, source: state.modelName, ...value });
+    if (object) addLabel(objects, { ...object, source: state.modelName, ...value }, tileId);
     afterChange(object ? objectCount() : "Nothing found there. Drag closer around the object.");
   });
 });
+
+function addLabel(objects, object, tileId) {
+  objects.push(object);
+  state.labelUndo.push({ kind: "add", tileId, items: [{ object }] });
+}
 
 function drawing() {
   return document.querySelector('input[name="tool"]:checked').value === "hand";
@@ -545,6 +560,7 @@ element("undo").addEventListener("click", () => {
   if (state.side) {
     clearSide();
     drawObjects();
+    setStatus(toolHint());
     return;
   }
   if (canRestore()) {
@@ -553,9 +569,29 @@ element("undo").addEventListener("click", () => {
     afterChange(`Brought back the cleared labels. ${objectCount()}`);
     return;
   }
-  currentObjects().pop();
-  afterChange(objectCount());
+  afterChange(undoOnTile());
 });
+
+// Undo reverts this session's last change on the tile, and without one it removes the newest label, so a wrong label from an earlier session can still go.
+function undoOnTile() {
+  const objects = currentObjects();
+  const tileId = currentTile().id;
+  for (let at = state.labelUndo.length - 1; at >= 0; at -= 1) {
+    const record = state.labelUndo[at];
+    if (record.tileId !== tileId) continue;
+    state.labelUndo.splice(at, 1);
+    const { object, value } = record.items[0];
+    if (!objects.includes(object)) continue;
+    if (record.kind === "value") {
+      object.value = value;
+      return `${value === undefined ? "Removed the label's value" : `Set the label back to ${attributeName()}: ${value}`}. ${objectCount()}`;
+    }
+    objects.splice(objects.indexOf(object), 1);
+    return objectCount();
+  }
+  objects.pop();
+  return objectCount();
+}
 
 element("clear").addEventListener("click", () => {
   const objects = currentObjects();
@@ -578,21 +614,24 @@ element("previous").addEventListener("click", () => work(() => showTile(neighbou
 element("next").addEventListener("click", () => work(() => showTile(neighbour(1))));
 element("tile-number").addEventListener("change", (event) => {
   const number = Number(event.target.value);
+  // The wrong number stays in the box, so entering the open tile's number counts as a change and clears the message.
   if (!Number.isInteger(number) || number < 1 || number > state.tiles.length) {
-    event.target.value = state.index + 1;
     setStatus(`Enter a tile number from 1 to ${state.tiles.length}.`, true);
     return;
   }
   clearTileSet();
   if (number - 1 !== state.index) work(() => showTile(number - 1));
+  else setStatus(toolHint());
 });
 
 for (const choice of document.querySelectorAll('input[name="mode"]')) {
   choice.addEventListener("change", () => {
     clearSide();
+    clearDownloadNote();
     if (state.tiles.length > 0) drawObjects();
-    if (state.mapEdit) setMapEdit(false);
+    if (state.mapEdit && !state.map.cancelSide()) setStatus(editHint());
     refreshMap();
+    if (state.mapEdit) state.map.showPicked(pickedGeojson());
   });
 }
 
@@ -620,8 +659,9 @@ function labelColours() {
 
 function mapView() {
   const tiles = state.tiles.filter((tile) => state.objects.get(tile.id)?.length > 0);
-  // The map shows each label's exact shape, so a box split at tile lines shows as drawn.
-  const labels = labelsGeojson(tiles, state.objects, { mode: "segment", objectName: "", attribute: attributeName(), pixels: PIXELS });
+  // Labels take the Output shape, as in the Label tab and the download; a hand-drawn label keeps its drawn shape.
+  const mode = outputMode();
+  const labels = labelsGeojson(tiles, shapedObjects(tiles, mode), { mode, objectName: "", attribute: attributeName(), pixels: PIXELS });
   numberLabels(labels);
   const all = state.allTiles;
   const listed = new Set(state.tiles.map((tile) => tile.id));
@@ -659,7 +699,10 @@ function pickTile(index) {
     setStatus("Wait for the labeller to finish, then click the tile again.");
     return;
   }
-  if (state.mapEdit) setMapEdit(false);
+  if (state.mapEdit) {
+    setMapEdit(false);
+    state.editOnReturn = true;
+  }
   state.open = true;
   updateControls();
   element("stage-area").scrollIntoView({ block: "start" });
@@ -688,10 +731,13 @@ function busyEditing() {
 function pickedGeojson() {
   const byTile = new Map();
   for (const { tileId, object } of state.picked) byTile.set(tileId, [...(byTile.get(tileId) ?? []), object]);
-  return labelsGeojson(state.allTiles.filter((tile) => byTile.has(tile.id)), byTile, { mode: "segment", objectName: "", pixels: PIXELS });
+  const tiles = state.allTiles.filter((tile) => byTile.has(tile.id));
+  const mode = outputMode();
+  return labelsGeojson(tiles, shapedObjects(tiles, mode, byTile), { mode, objectName: "", pixels: PIXELS });
 }
 
 function mapChanged(message) {
+  state.labelUndo = [];
   state.tiles = withSavedTiles(state.tiles, state.allTiles, { objects: Object.fromEntries(state.objects) });
   showCounts();
   saveObjects();
@@ -800,6 +846,7 @@ function undoMapEdit() {
 // The map undo history only lives while Edit is on, since labels changed in Label would make its records stale.
 function setMapEdit(on) {
   state.mapEdit = on;
+  state.editOnReturn = false;
   state.mapSide = false;
   state.picked = [];
   state.mapUndo = [];
@@ -821,7 +868,7 @@ function pickFromMap(areaIndexes, mode) {
   const listed = new Set(state.tiles.map((tile) => tile.id));
   state.tiles = [...state.tiles, ...tiles.filter((tile) => !listed.has(tile.id))];
   if (mode === "replace") {
-    state.tileSet = [];
+    if (tiles.length !== 1 || !state.tileSet.includes(tiles[0].id)) state.tileSet = [];
     pickTile(state.tiles.findIndex((tile) => tile.id === tiles[0].id));
     return;
   }
@@ -855,6 +902,7 @@ function showReview() {
   refreshMap();
   element("stage-area").scrollIntoView({ block: "start" });
   setStatus(reviewHint());
+  if (state.editOnReturn) setMapEdit(true);
 }
 
 element("review").addEventListener("change", showReview);
@@ -954,6 +1002,8 @@ async function load() {
   state.images = new Map();
   state.prompts = new Map();
   state.cleared = null;
+  state.labelUndo = [];
+  state.editOnReturn = false;
   state.name = source.name;
   state.projectName = source.projectName;
   state.identity = source.identity;
@@ -1152,9 +1202,9 @@ function downloadNote(message, saved = false) {
   element("download-note").classList.toggle("problem", !saved);
 }
 
-function shapedObjects(tiles, mode) {
-  if (mode !== "obb") return state.objects;
-  return new Map(tiles.map((tile) => [tile.id, state.objects.get(tile.id).map((object) => (keepsDrawnShape(object) ? object : { ...object, corners: orientedCorners(object.outline) }))]));
+function shapedObjects(tiles, mode, objects = state.objects) {
+  if (mode !== "obb") return objects;
+  return new Map(tiles.map((tile) => [tile.id, objects.get(tile.id).map((object) => (keepsDrawnShape(object) ? object : { ...object, corners: orientedCorners(object.outline) }))]));
 }
 
 function outputName(kind, extension) {
@@ -1250,7 +1300,7 @@ function valueLabelsProblem(tiles) {
     return valued > 0 ? `${valued} ${valued === 1 ? "label has" : "labels have"} a value. Enter the attribute and its values under Change.` : null;
   }
   const missing = objectsWithoutValue(tiles, state.objects, list);
-  return missing > 0 ? `${missing} ${missing === 1 ? "label doesn't" : "labels don't"} have a ${attributeName()} value. They are grey on the tiles: click a value, then tap each one.` : null;
+  return missing > 0 ? `${missing} ${missing === 1 ? "label doesn't" : "labels don't"} have a ${attributeName()} value. They are black on the tiles: click a value, then tap each one.` : null;
 }
 
 function valueChoice(value, index) {
@@ -1259,6 +1309,8 @@ function valueChoice(value, index) {
   const key = String(index + 1);
   Object.assign(input, { type: "radio", name: "value", value, checked: value === state.value });
   input.setAttribute("aria-keyshortcuts", key);
+  // A click on the value already picked fires no change event, so the click sets selected labels too.
+  input.addEventListener("click", () => pickValue(value));
   input.addEventListener("change", () => { state.value = value; });
   const number = document.createElement("kbd");
   number.textContent = key;
@@ -1286,37 +1338,54 @@ function pickValue(value) {
 }
 
 // A shortcut clicks its control, so a disabled control ignores it; arrow keys on a focused choice keep moving between its options.
+let pointerFocus = false;
+document.addEventListener("pointerdown", () => { pointerFocus = true; }, true);
+
 document.addEventListener("keydown", (event) => {
   const { classList } = document.body;
+  if (event.key === "Tab") pointerFocus = false;
   if (event.defaultPrevented) return;
   if (!classList.contains("loaded") || classList.contains("editing")) return;
   if (event.target.closest('input:not([type="radio"]):not([type="checkbox"]), select, textarea')) return;
   const action = keyAction(event.key, event);
-  if (action && !(event.target.matches('input[type="radio"]') && (action === "previous" || action === "next"))) {
+  // Arrow keys move between a choice's options only when the keyboard reached it; after a click they move between tiles.
+  const choosing = !pointerFocus && event.target.matches('input[type="radio"]') && (action === "previous" || action === "next");
+  if (action && !choosing) {
     event.preventDefault();
     if (action === "undo" && event.repeat) return;
-    if (action === "review" && state.mapEdit) {
-      if (!state.map.cancelSide()) clearSelection();
+    if (state.busy && QUEUED_ACTIONS.has(action)) {
+      state.queued = action;
       return;
     }
-    if (action === "review" && !state.open && state.tileSet.length > 0) {
-      clearSelection();
-      return;
-    }
-    if (action === "review" && state.side) {
-      clearSide();
-      drawObjects();
-      setStatus(toolHint());
-      return;
-    }
-    const control = { tool: document.querySelector('input[name="tool"]:not(:checked)'), review: element("review") }[action] ?? element(action);
-    control.click();
+    runAction(action);
     return;
   }
   if (event.altKey || event.ctrlKey || event.metaKey) return;
   const value = valueForKey(event.key, values());
   if (value !== null) pickValue(value);
 });
+
+// A key pressed while the labeller works runs once the work ends; Undo isn't kept, since it could run on another tile.
+const QUEUED_ACTIONS = new Set(["previous", "next", "tool", "review", "label"]);
+
+function runAction(action) {
+  if (action === "review" && state.mapEdit) {
+    if (!state.map.cancelSide()) clearSelection();
+    return;
+  }
+  if (action === "review" && !state.open && state.tileSet.length > 0) {
+    clearSelection();
+    return;
+  }
+  if (action === "review" && state.side) {
+    clearSide();
+    drawObjects();
+    setStatus(toolHint());
+    return;
+  }
+  const control = { tool: document.querySelector('input[name="tool"]:not(:checked)'), review: element("review"), label: element("label-view") }[action] ?? element(action);
+  control.click();
+}
 
 function showValueChoices() {
   const list = values();
@@ -1348,7 +1417,9 @@ function changeValues() {
   drawObjects();
   showCounts();
   const problem = valuesProblem(attributeName(), enteredValues());
-  setStatus(problem ?? objectCount(), problem !== null);
+  const repeated = repeatedValue(element("attribute-values").value);
+  const repeatNote = repeated && `${repeated} is listed twice, so it counts once. Labels of a value that isn't listed turn black. Type that value back to bring them back.`;
+  setStatus(problem ?? repeatNote ?? objectCount(), (problem ?? repeatNote) !== null);
   refreshMap();
 }
 
@@ -1357,7 +1428,7 @@ function commitValues() {
   state.committedPick = state.value;
 }
 
-// Without this, a renamed value's labels turn grey and need a value again one by one.
+// Without this, a renamed value's labels lose their value and need a value again one by one.
 function renameValue() {
   const [before, pick] = [state.committedValues, state.committedPick];
   commitValues();
@@ -1365,11 +1436,12 @@ function renameValue() {
   if (!rename) return;
   const onTiles = new Set([...state.objects.values()].flat());
   // Labels held for Undo or for restoring a cleared tile are renamed too, so bringing them back doesn't bring back a value that is gone.
-  const held = new Set([...onTiles, ...(state.cleared?.objects ?? []), ...state.mapUndo.flatMap((record) => record.items.map((item) => item.object))]);
-  const moved = renameLabels([...held], state.mapUndo, rename);
+  const records = [...state.mapUndo, ...state.labelUndo];
+  const held = new Set([...onTiles, ...(state.cleared?.objects ?? []), ...records.flatMap((record) => record.items.map((item) => item.object))]);
+  const moved = renameLabels([...held], records, rename);
   if (!moved) {
     [state.committedValues, state.committedPick] = [before, pick];
-    setStatus(`Some labels, or labels that Undo can bring back, already have the value ${rename.to}, so the ${rename.from} labels keep ${rename.from} and are grey. Type ${rename.from} back, or type another name.`, true);
+    setStatus(`${rename.to} is already used, on a label or by Undo, so the ${rename.from} labels keep ${rename.from} and are black. Type ${rename.from} back, or another name.`, true);
     return;
   }
   if (pick === rename.from) state.value = state.committedPick = rename.to;

@@ -184,7 +184,7 @@ export function labelSettings(entered, saved) {
 export function keyAction(key, { ctrlKey = false, metaKey = false, altKey = false, shiftKey = false } = {}) {
   if (altKey) return null;
   if (ctrlKey || metaKey) return key.toLowerCase() === "z" && !shiftKey ? "undo" : null;
-  return { ArrowLeft: "previous", ArrowRight: "next", z: "undo", Z: "undo", d: "tool", D: "tool", Escape: "review", e: "map-edit", E: "map-edit", Delete: "map-delete", Backspace: "map-delete", "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", 0: "zoom-fit" }[key] ?? null;
+  return { ArrowLeft: "previous", ArrowRight: "next", z: "undo", Z: "undo", d: "tool", D: "tool", Escape: "review", l: "label", L: "label", e: "map-edit", E: "map-edit", Delete: "map-delete", Backspace: "map-delete", "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", 0: "zoom-fit" }[key] ?? null;
 }
 
 export function valueSummary(list, counts, target) {
@@ -204,6 +204,11 @@ export function datasetCounts(tiles, objects) {
 
 export function attributeValues(text) {
   return [...new Set(text.split(",").map((value) => value.trim()).filter(Boolean))];
+}
+
+export function repeatedValue(text) {
+  const list = text.split(",").map((value) => value.trim()).filter(Boolean);
+  return list.find((value, index) => list.indexOf(value) !== index) ?? null;
 }
 
 export function renamedValue(before, after) {

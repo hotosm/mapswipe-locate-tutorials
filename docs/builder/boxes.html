@@ -109,7 +109,7 @@
       <div id="summary"><span id="summary-text"></span><button id="change" type="button" class="secondary">Change</button></div>
       <fieldset id="view-choice" class="choices">
         <legend>View</legend>
-        <label><input id="label-view" type="radio" name="view" value="label" disabled> Label</label>
+        <label title="Label the tile (l)"><input id="label-view" type="radio" name="view" value="label" aria-keyshortcuts="L" disabled> Label</label>
         <label title="All tiles (Esc)"><input id="review" type="radio" name="view" value="review" aria-keyshortcuts="Escape" checked disabled> Review</label>
       </fieldset>
       <button id="map-edit" type="button" class="secondary" title="Draw and fix labels on the map (e)" aria-keyshortcuts="E" aria-pressed="false" disabled>Edit labels</button>
@@ -147,6 +147,7 @@
           <div><dt><kbd>d</kbd></dt><dd>Model or draw by hand</dd></div>
           <div><dt><kbd>z</kbd></dt><dd>Undo</dd></div>
           <div><dt><kbd>e</kbd></dt><dd>Edit labels on the map</dd></div>
+          <div><dt><kbd>l</kbd></dt><dd>Open Label</dd></div>
           <div><dt><kbd>Esc</kbd></dt><dd>Open Review, or clear what is picked or selected</dd></div>
           <div><dt><kbd>Shift</kbd></dt><dd>Click or drag to pick tiles in Review, or select labels in Edit</dd></div>
           <div><dt><kbd>Delete</kbd> <kbd>Backspace</kbd></dt><dd>Delete the selected labels</dd></div>

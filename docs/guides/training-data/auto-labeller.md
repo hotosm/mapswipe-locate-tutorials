@@ -31,12 +31,12 @@ The [auto labeller](../../builder/boxes.html) runs EdgeTAM in the browser and dr
 
 ## 2. Label each tile
 
-**Shortcuts**, above **Settings** in the side panel, lists the keys.
+**Shortcuts**, above **Settings** in the side panel, lists the keys. If you press ++arrow-left++, ++arrow-right++, ++"d"++, ++"l"++ or ++escape++ while the labeller is busy, it runs only the last of these keys, after it finishes.
 
 The **Label** tab, under the project name in the side panel, shows one tile as large as the window allows.
 
 1. Click (or tap) the middle of each object. A box appears around it, and the counts in the side panel go up. Touching solar panels form one array and get one box.
-2. When a box is wrong, click **Undo** (++"z"++) and drag a box close around the object.
+2. When a box is wrong, click **Undo** (++"z"++) and drag a box close around the object. **Undo** reverses your last change on the tile: it removes the label you added, or puts back a label's old value. When there is no change to reverse, for example after you reload the page or edit labels on the map, **Undo** removes the newest label on the tile.
 3. When that fails, choose **Draw by hand** in the side panel (++"d"++). With **Output** set to **Boxes**, drag along one side of the object at any angle, then tap the opposite side, or slide to it and lift. A box across the tile edge is cut at the edge. **Undo** or ++escape++ cancels a side you started. With **Outlines**, drag a box around the object. **Model (tap)** switches back.
 4. To look closer, zoom into the tile with the mouse wheel, the **+** and **-** buttons on the tile, or the ++plus++ and ++minus++ keys. Hold ++space++ and drag, or drag with the middle mouse button, to move around the zoomed tile. **Fit** (++0++) shows the whole tile again. Touch screens hide the **+** and **-** buttons and show the whole tile.
 5. **Clear** removes every label on the tile, and **Undo** right after brings them back.
@@ -59,16 +59,16 @@ The **Review** tab (++escape++) shows every tile and every label on a map over t
     With a MapSwipe project, the rest of the project is dimmed, and the cells that reach the **Volunteer share** stay bright. These are the cells the [results map](../../helpers/index.md#results-map) keeps. Zoomed in, they have a thin white edge. **Dim cells below the share**, in **Settings**, turns this off.
 
 2. Zoom with the mouse wheel or the **+** and **-** buttons. Drag with the left or middle mouse button to move the map.
-3. Click a tile to open it in the **Label** tab, and add the missing labels. A tile with a grey border joins the end of the list and stays there after a reload.
+3. Click a tile to open it in the **Label** tab, and add the missing labels. ++"l"++ opens the tile you left. A tile with a grey border joins the end of the list and stays there after a reload.
 
-    To label only some tiles, hold ++shift++ and click them, or drag a box over them, then open the **Label** tab. Hold ++shift++ and click a picked tile to remove it. A picked tile with a grey border joins the list. **Next** and **Previous** then move only through those tiles. On the map, **Clear selection**, ++escape++ or a click on a tile without ++shift++ goes back to the whole list, and so does typing a tile number.
+    To label only some tiles, hold ++shift++ and click them, or drag a box over them, then open the **Label** tab. Hold ++shift++ and click a picked tile to remove it. A picked tile with a grey border joins the list. **Next** and **Previous** then move only through those tiles. A click on a picked tile opens it and keeps the picks. On the map, **Clear selection**, ++escape++ or a click on a tile that isn't picked goes back to the whole list, and so does typing a tile number.
 
 4. Click **Review** (++escape++) to go back to the map where you left it.
-5. To fix labels on the map, click **Edit labels** (++"e"++). Click it again to turn it off. While it is on, clicking a tile doesn't open it.
+5. To fix labels on the map, click **Edit labels** (++"e"++). Click it again to turn it off. It is still on when you come back from the **Label** tab. While it is on, clicking a tile doesn't open it.
     - Zoom in close, then draw a box. With **Output** set to **Boxes**, drag along one side of the object at any angle, then click the opposite side. ++escape++ or **Undo** cancels a side you started. With **Outlines**, drag a box around the object. If you set values ([Objects with types](#objects-with-types)), it takes the value picked in the side panel.
     - A box across tile edges is split at the edges into one label per tile. A tile with a grey border you draw on joins the list. Each part keeps its shape in the download.
     - Click a label to select it. Where labels overlap, the click selects all of them. Hold ++shift++ and click a label to add it to the selection, or to remove it. Hold ++shift++ and drag to select every label the box touches. **Clear selection** or ++escape++ clears the selection. **Delete** (++delete++ or ++backspace++) removes the selected labels, and a value button sets their value.
-    - **Undo** (++"z"++) undoes the last change on the map. Turning **Edit labels** off clears this history. Hold ++space++ and drag, or drag with the middle mouse button, to move the map.
+    - **Undo** (++"z"++) undoes the last change on the map. Turning **Edit labels** off, or opening a tile, clears what **Undo** can undo. Hold ++space++ and drag, or drag with the middle mouse button, to move the map.
 
     To label with the model, open the tile in **Label**.
 
@@ -80,12 +80,12 @@ When each object needs an attribute, such as `roof:material` for buildings or `n
 2. **Attribute (optional)**: enter the attribute name, for example `roof:material`.
 3. **Values, separated by commas**: enter the values, for example `metal, roof_tiles, concrete`. You can enter up to eight values. One button per value appears in the side panel, each with its own colour and number. For a file from QGIS or OpenStreetMap, set the attribute and values before **Load labels (GeoJSON)**, so each feature keeps its value.
 4. Click the button of a value, or press its number key on a keyboard (`1` for the first value), then tap each object of that type. The label takes the value's colour. Label every object on the tile, including objects of a value that stays far below 1,000 ([Number of labels](../what-to-deliver.md#number-of-labels)).
-5. To change a label's value, pick the right value, then tap inside the label. The status line says, for example, "Set to roof:material: metal". Where labels overlap, the tap changes the one drawn last.
-6. To rename a value, click **Change**, type the new name over the old one in **Values, separated by commas**, and press ++tab++. The labels of that value take the new name. Rename one value at a time. Pick a name that isn't in the list and that no label has yet. Otherwise the labels keep the old value and turn grey. To fix this, type the old name back, or another name.
+5. To change a label's value, pick the right value, then tap inside the label. The status line says, for example, "Set to roof:material: metal". Where labels overlap, the tap changes the one drawn last. **Undo** puts the old value back.
+6. To rename a value, click **Change**, type the new name over the old one in **Values, separated by commas**, and press ++tab++. The labels of that value take the new name. Rename one value at a time. Pick a name that isn't in the list and that no label has yet. Otherwise the labels keep the old value and turn black. To fix this, type the old name back, or another name.
 
-The bold line in the side panel names the most common value and its count, and the bar under it turns green when that value reaches 1,000. On screens wider and taller than 800 pixels, a table under the bar counts each value and the labels without one.
+The bold line in the side panel names the most common value and its count, and the bar under it turns green when that value reaches 1,000. On screens wider and taller than 800 pixels, a table under the bar counts each value. Black labels, which don't have a listed value, count as `<Null>`.
 
-A grey label doesn't have a listed value, for example one made before the values were set. **Download** names how many labels are grey and saves the file once each one has a value. Each feature of `labels.geojson` carries its value under the attribute name.
+A black label doesn't have a listed value, for example one made before the values were set. **Download** names how many labels are black. Give each one a value, or click **Download anyway**. Each feature of `labels.geojson` carries its value under the attribute name.
 
 ## 3. Download the labels
 
