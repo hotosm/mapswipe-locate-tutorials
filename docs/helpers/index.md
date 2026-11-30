@@ -56,6 +56,7 @@ Use it when the project area needs more than one image.
     - Where images overlap, the newest is drawn on top: pgstac sorts items by `datetime` descending by default ([source](https://github.com/stac-utils/pgstac/blob/main/src/pgstac/sql/002d_keyset.sql)).
     - The URL sets `exitwhenfull=false` and `skipcovered=false`, so an older image still fills the parts of a tile where a newer image doesn't have pixels.
     - White or near-black edges of a newer image are drawn on top of older imagery. When they hide what volunteers need to see, leave that image out.
+    - The URL sets one colour range per band (red, green, blue) with `rescale`, wide enough to cover the range stored with each image. An image without a stored range can look black next to images with a stored range. The merger and the area finder name those images in their status line. Leave them out of the URL.
 
 ## Results map
 

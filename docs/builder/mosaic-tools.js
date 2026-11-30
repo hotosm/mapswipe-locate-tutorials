@@ -19,8 +19,27 @@ export function parseImageIds(values) {
 }
 
 // Without the two flags, an older image is skipped wherever a newer image's outline covers it, even where that image has no pixels.
-export function mosaicTileUrl(ids) {
-  return `${RASTER_API}/collections/openaerialmap/tiles/WebMercatorQuad/{z}/{x}/{y}?ids=${ids.join(",")}&exitwhenfull=false&skipcovered=false&${renderQuery()}`;
+export function mosaicTileUrl(items) {
+  return `${RASTER_API}/collections/openaerialmap/tiles/WebMercatorQuad/{z}/{x}/{y}?ids=${items.map((item) => item.id).join(",")}&exitwhenfull=false&skipcovered=false&${renderQuery({ rescale: sharedRescale(items) })}`;
+}
+
+// In a mosaic every image is drawn with the shared range, so an image whose values sit below it renders black.
+export function rangeWarning(items) {
+  const unranged = items.filter((item) => !item.properties?.renders?.browse?.rescale);
+  if (unranged.length === 0 || unranged.length === items.length) return "";
+  return ` Images without a stored colour range may look black next to the others: ${unranged.map(imageTitle).join(", ")}. Leave them out of the merged tile URL.`;
+}
+
+// TiTiler's mosaic takes one rescale range per band, so the shared range must cover every image's own range; the expression b1;b2;b3 gives three bands.
+function sharedRescale(items) {
+  const ranges = items.map((item) => item.properties?.renders?.browse?.rescale).filter(Boolean);
+  if (ranges.length === 0) return undefined;
+  const bands = 3;
+  return Array.from({ length: bands }, (_, band) => {
+    // TiTiler applies the first range to every band when the list's length differs from the band count: https://github.com/developmentseed/titiler/blob/main/src/titiler/core/titiler/core/utils.py
+    const bandRanges = ranges.map((range) => (range.length === bands ? range[band] : range[0]));
+    return [Math.min(...bandRanges.map(([min]) => min)), Math.max(...bandRanges.map(([, max]) => max))];
+  });
 }
 
 export function parseImageIdsFromLink(text, hint = IMAGE_HINT) {

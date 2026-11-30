@@ -1,4 +1,4 @@
-import { EXAMPLE_IMAGES, fetchItem, imageTitle, mosaicTileUrl, parseImageIds, unionBounds } from "./mosaic-tools.js";
+import { EXAMPLE_IMAGES, fetchItem, imageTitle, mosaicTileUrl, parseImageIds, rangeWarning, unionBounds } from "./mosaic-tools.js";
 import { showMapLoading } from "./map-loading.js";
 import { copyText, foldSetup, setStatus, working } from "./setup-card.js";
 
@@ -67,7 +67,7 @@ element("setup").addEventListener("submit", (event) => {
       const ids = parseImageIds(imageValues());
       setStatus(`Merging ${ids.length} images...`);
       const items = await Promise.all(ids.map(fetchItem));
-      const tileUrl = mosaicTileUrl(ids);
+      const tileUrl = mosaicTileUrl(items);
       const bounds = unionBounds(items.map((item) => item.bbox));
 
       replaceSource("mosaic", { type: "raster", tiles: [tileUrl], tileSize: 256, maxzoom: 22, bounds }, { type: "raster" });
@@ -80,7 +80,7 @@ element("setup").addEventListener("submit", (event) => {
       element("details").hidden = false;
       for (const id of ["copy", "open-area"]) element(id).disabled = false;
       foldSetup(`${ids.length} images merged`);
-      setStatus("Red lines are the image outlines.");
+      setStatus(`Red lines are the image outlines.${rangeWarning(items)}`);
     } catch (error) {
       console.error(error);
       setStatus(error.message, true);

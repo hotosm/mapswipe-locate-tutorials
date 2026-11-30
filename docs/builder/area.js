@@ -2,7 +2,7 @@ import { TerraDraw, TerraDrawPolygonMode, TerraDrawSelectMode } from "https://cd
 import { TerraDrawMapLibreGLAdapter } from "https://cdn.jsdelivr.net/npm/terra-draw-maplibre-gl-adapter@1.5.0/+esm";
 import { AREA_HINT, areaProblems, cellMetres, finestZoom, gridLines, imageryMask, itemUrl, multiPolygonTileCount, orderedBounds, parseTitilerUrl, pixelToLonLat, renderQuery, tileAt, zoomProblem } from "./area-tools.js";
 import { tileImageUrl } from "./scenarios.js";
-import { fetchItem, imageTitle, mosaicTileUrl, parseImageIdsFromLink, unionBounds } from "./mosaic-tools.js";
+import { fetchItem, imageTitle, mosaicTileUrl, parseImageIdsFromLink, rangeWarning, unionBounds } from "./mosaic-tools.js";
 import { showMapLoading } from "./map-loading.js";
 import { copyText, foldSetup, setStatus, working } from "./setup-card.js";
 
@@ -215,10 +215,11 @@ async function openAerialMapImagery(ids) {
   return {
     summary: items.length === 1 ? items[0].properties?.title ?? ids[0] : `${items.length} images`,
     images: items.map((item) => ({ name: imageTitle(item), bbox: orderedBounds(item.bbox), preview: `${itemUrl(item.id)}/preview.png?${renderQuery(item.properties.renders?.browse)}` })),
-    tileUrl: ids.length === 1 ? `${itemUrl(items[0].id)}/tiles/WebMercatorQuad/{z}/{x}/{y}?${renderQuery(items[0].properties.renders?.browse)}` : mosaicTileUrl(ids),
+    tileUrl: ids.length === 1 ? `${itemUrl(items[0].id)}/tiles/WebMercatorQuad/{z}/{x}/{y}?${renderQuery(items[0].properties.renders?.browse)}` : mosaicTileUrl(items),
     bounds,
     finest: gsd === undefined ? undefined : finestZoom(latitude, gsd),
     gsd,
+    warning: rangeWarning(items),
   };
 }
 
@@ -260,7 +261,7 @@ element("setup").addEventListener("submit", (event) => {
       state.zoom = chosenZoom();
       state.cells = chosenCells();
       setStatus("Loading the imagery...");
-      const { summary, images, tileUrl, bounds, finest, gsd } = await loadImagery(element("image").value);
+      const { summary, images, tileUrl, bounds, finest, gsd, warning = "" } = await loadImagery(element("image").value);
       if (!isCurrent()) return;
       state.finest = finest;
       state.gsd = gsd;
@@ -299,7 +300,7 @@ element("setup").addEventListener("submit", (event) => {
       element("details").hidden = false;
       for (const id of ["draw", "cover"]) element(id).disabled = false;
       const imageListHint = images.length === 1 ? "" : " Click an image under Images to go to it.";
-      setStatus(`The yellow area is the imagery footprint, ready to download. Draw area to choose part of it.${imageListHint}`);
+      setStatus(`The yellow area is the imagery footprint, ready to download. Draw area to choose part of it.${imageListHint}${warning}`);
     } catch (error) {
       console.error(error);
       if (isCurrent()) setStatus(error.message, true);
