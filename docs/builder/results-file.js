@@ -6,7 +6,6 @@ export async function unpacked(blob) {
   return new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).blob();
 }
 
-// Large projects unpack to more text than a browser string holds, so the file is read in chunks and the unused geom column dropped.
 export async function readCsv(blob, report = () => {}) {
   const file = await unpacked(blob);
   const rows = await new Promise((resolve, reject) => {
@@ -41,7 +40,6 @@ async function fetchOk(url, description) {
   return response;
 }
 
-// Returns the project name, the results file name without extensions, and its rows.
 export async function loadProject(link, report = () => {}) {
   const source = projectLink(link);
   let project = { results: source.results };

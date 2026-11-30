@@ -13,18 +13,14 @@ import { createTileMap } from "./boxes-map.js";
 import { createTileZoom } from "./boxes-zoom.js";
 import { DRAG_PIXELS, HAND_DRAWN, TILE_PIXELS, LABEL_PROPERTIES, areaObjectsKey, areaTiles, attributeValues, boxOutline, cellRectangle, clampedCorners, datasetCounts, detailTiles, detailImage, dragBox, isDrag, isOutsideImage, keepsDrawnShape, keptTiles, keyAction, projectTiles, withSavedTiles, tilesFileViewed, tilesGeojson, ringOnTiles, fileSettings, labelSettings, legacyKeys, mergedSaves, placedLabels, labelsGeojson, largestRing, lonLatToPixel, markedAreaEdges, maskBox, mergedSelection, setStep, belowShareCells, markedAreaLines, objectsWithoutValue, keptSettings, fileAttribute, labelledTiles, namesOtherImagery, parseTileTemplate, renamedValue, renameLabels, repeatedValue, remembered, polygonRings, rectangleFromSide, restoredObjects, rotatedBox, savedObjectsKey, targetProgress, tileGrid, valueCounts, valueForKey, valueSummary } from "./boxes-tools.js";
 
-// The model runs in a worker, so reading the next tile ahead leaves the page free for taps (https://onnxruntime.ai/docs/api/js/interfaces/Env.WebAssemblyFlags.html).
 env.backends.onnx.wasm.proxy = true;
 
 const DETAIL_LEVELS = 2;
 const PIXELS = TILE_PIXELS * 2 ** DETAIL_LEVELS;
-// Two class buttons share a row in the side panel only while each name fits on about one line.
 const LONG_VALUE = 10;
 const clipToTile = (ring) => bboxClip({ type: "Polygon", coordinates: [ring] }, [0, 0, PIXELS, PIXELS]).geometry.coordinates[0];
-// One pixel keeps the label files small; on 36 Freetown objects the outline area changed by at most 2%.
 const OUTLINE_TOLERANCE = 1;
 const TARGET_OBJECTS = 1000;
-// One colour per attribute value on the tile; black marks a label without a listed value.
 const VALUE_COLOURS = ["#d73f3f", "#2f7fe0", "#f08c00", "#8e44d6", "#1e3a8a", "#e0559c", "#00a3a3", "#8a6d3b"];
 const NO_VALUE_COLOUR = "#000000";
 
@@ -33,7 +29,6 @@ const element = (id) => document.getElementById(id);
 const tileCanvas = element("tile-canvas");
 const boxCanvas = element("box-canvas");
 
-// Image preprocessing and mask post-processing run on the page, so the status is drawn first.
 function nextPaint() {
   return new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 }
@@ -42,7 +37,6 @@ function outputMode() {
   return document.querySelector('input[name="mode"]:checked').value;
 }
 
-// An outline never changes once made, so its box is worked out once; the Boxes map redraws every label on each edit.
 const cornersByOutline = new WeakMap();
 
 function orientedCorners(outline) {
@@ -86,13 +80,11 @@ function enteredValues() {
   return attributeName() ? attributeValues(element("attribute-values").value) : [];
 }
 
-// A refused value list gives labels no value, since its buttons stay hidden.
 function values() {
   const list = enteredValues();
   return valuesProblem(attributeName(), list) ? [] : list;
 }
 
-// Labels made while values are listed take the value picked above the tile.
 function newValue() {
   return values().length > 0 ? { value: state.value } : {};
 }
@@ -157,7 +149,6 @@ function showCounts() {
   bar.classList.toggle("reached", reached);
 }
 
-// A tile without marked cells shows in full, since dimming it all would hide the objects.
 function focusOn() {
   return element("focus").checked && !element("focus").disabled && currentTile()?.cells.length > 0;
 }
@@ -199,7 +190,6 @@ function drawObjects() {
   updateControls();
 }
 
-// While the model or the network works, every control is off, so no second task starts on top of it.
 function updateControls() {
   const loaded = state.tiles.length > 0;
   element("previous").disabled = state.busy || !loaded || !state.open || neighbour(-1) === null;
@@ -255,7 +245,6 @@ function saveObjects() {
   state.saving ??= writeSaves().catch(showError).finally(() => { state.saving = null; });
 }
 
-// IndexedDB rejects with a DOMException when the storage is full or blocked, and idb-keyval passes on a null transaction error when a write is aborted (https://cdn.jsdelivr.net/npm/idb-keyval@6.3.0/dist/index.js); the banner stays until a later save succeeds.
 async function writeSaves() {
   while (state.saveWanted) {
     state.saveWanted = false;
@@ -273,19 +262,16 @@ async function writeSaves() {
   }
 }
 
-// Persistent storage is cleared only by the person; Firefox asks first, so the load doesn't wait (https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria).
 function keepStorage() {
   navigator.storage.persist().catch(showError);
 }
 
-// Each project is open in one tab at a time, since every save writes the whole project and the last one would win (https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API).
 function heldLock(key) {
   return new Promise((resolve, reject) => {
     navigator.locks.request(key, { ifAvailable: true }, (lock) => (lock ? new Promise((done) => resolve(done)) : resolve(null))).catch(reject);
   });
 }
 
-// The new lock replaces the old one only once the new project is loaded, so a failed load leaves the open project locked.
 async function claimTab(key) {
   if (state.claimedKey === key) return null;
   const release = await heldLock(key);
@@ -299,7 +285,6 @@ function keepClaim(key, release) {
   Object.assign(state, { claimedKey: key, releaseTab: release });
 }
 
-// Unreadable saved data from localStorage is removed so the next load starts clean.
 function readLegacy(key) {
   try {
     return JSON.parse(localStorage.getItem(key));
@@ -314,7 +299,6 @@ async function readSaved(key) {
   return (await getSaved(key)) ?? mergedSaves(legacyKeys(Object.keys(localStorage), key).map(readLegacy));
 }
 
-// A sub-tile beyond the image edge stays empty, so tiles on the edge of the imagery still open.
 async function loadImage(url) {
   const message = `An imagery tile failed to load: ${url}`;
   const response = await fetch(url).catch((error) => {
@@ -344,7 +328,6 @@ async function tileDetailImage(tile) {
   return canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 });
 }
 
-// Transformers.js runs one model call at a time in the browser, so a tap waits for a read ahead in progress (https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0/src/backends/onnx.js).
 function tilePrompt(tile) {
   return remembered(state.prompts, tile.id, async () => {
     const inputs = await state.processor(await RawImage.fromBlob(await tileImage(tile)));
@@ -382,7 +365,6 @@ async function showTile(index) {
   setStatus(currentObjects().length === 0 ? "Ready. Tap each object to label it." : `Ready. ${objectCount()}`);
 }
 
-// A drag is sent as a box with its centre point, which keeps the model on the object the box surrounds.
 async function findObject({ point, box }) {
   const { inputs, embeddings } = state.prompt;
   const [scaleY, scaleX] = inputs.reshaped_input_sizes[0].map((size, axis) => size / inputs.original_sizes[0][axis]);
@@ -440,7 +422,6 @@ boxCanvas.addEventListener("pointermove", (event) => {
   drawObjects();
 });
 
-// Touch screens have no hover, so the second step also accepts a slide that ends on the opposite side.
 function drawRotated(start, end) {
   if (!state.side) {
     state.side = [start, end];
@@ -465,7 +446,6 @@ function drawRotated(start, end) {
   afterChange(`Drawn by hand. ${objectCount()}`);
 }
 
-// With values listed, a tap on a label gives it the picked value, so a wrong value is fixed without drawing again.
 function labelAt(point) {
   return currentObjects().findLast((object) => booleanPointInPolygon(point, { type: "Polygon", coordinates: [shownRing(object)] }));
 }
@@ -572,7 +552,6 @@ element("undo").addEventListener("click", () => {
   afterChange(undoOnTile());
 });
 
-// Undo reverts this session's last change on the tile, and without one it removes the newest label, so a wrong label from an earlier session can still go.
 function undoOnTile() {
   const objects = currentObjects();
   const tileId = currentTile().id;
@@ -614,7 +593,6 @@ element("previous").addEventListener("click", () => work(() => showTile(neighbou
 element("next").addEventListener("click", () => work(() => showTile(neighbour(1))));
 element("tile-number").addEventListener("change", (event) => {
   const number = Number(event.target.value);
-  // The wrong number stays in the box, so entering the open tile's number counts as a change and clears the message.
   if (!Number.isInteger(number) || number < 1 || number > state.tiles.length) {
     setStatus(`Enter a tile number from 1 to ${state.tiles.length}.`, true);
     return;
@@ -635,7 +613,6 @@ for (const choice of document.querySelectorAll('input[name="mode"]')) {
   });
 }
 
-// Lines keep their screen width as the tile zooms, so a zoomed label stays thin enough to check its edges.
 const tileZoom = createTileZoom(element("stage"), element("tile-view"), (scale) => {
   state.zoom = scale;
   if (state.tiles.length > 0) drawObjects();
@@ -659,7 +636,6 @@ function labelColours() {
 
 function mapView() {
   const tiles = state.tiles.filter((tile) => state.objects.get(tile.id)?.length > 0);
-  // Labels take the Output shape, as in the Label tab and the download; a hand-drawn label keeps its drawn shape.
   const mode = outputMode();
   const labels = labelsGeojson(tiles, shapedObjects(tiles, mode), { mode, objectName: "", attribute: attributeName(), pixels: PIXELS });
   numberLabels(labels);
@@ -710,7 +686,6 @@ function pickTile(index) {
   else setStatus(toolHint());
 }
 
-// Each feature gets its place in its tile's list, and the map data version, so a click finds the object it shows and a click on older data is ignored.
 function numberLabels(labels) {
   state.mapVersion += 1;
   let tileId = null;
@@ -784,7 +759,6 @@ function sideOnMap(started) {
   setStatus(started ? "Click the opposite side of the object. Esc or Undo cancels." : editHint());
 }
 
-// The map can return a label twice when it spans its own data tiles (https://maplibre.org/maplibre-gl-js/docs/API/classes/Map/#queryrenderedfeatures), so each label is kept once.
 function selectOnMap(found, mode) {
   if (found.some((properties) => properties.map_version !== state.mapVersion)) {
     setStatus("Wait for the map to update, then try again.");
@@ -843,7 +817,6 @@ function undoMapEdit() {
   mapChanged("Undid the last change on the map.");
 }
 
-// The map undo history only lives while Edit is on, since labels changed in Label would make its records stale.
 function setMapEdit(on) {
   state.mapEdit = on;
   state.editOnReturn = false;
@@ -858,7 +831,6 @@ function setMapEdit(on) {
 element("map-edit").addEventListener("click", () => setMapEdit(!state.mapEdit));
 element("map-delete").addEventListener("click", deleteOnMap);
 
-// A tile of the area that isn't listed yet joins the end of the list, so it counts and downloads like the others.
 function pickFromMap(areaIndexes, mode) {
   if (state.busy) {
     setStatus("Wait for the labeller to finish, then click the tile again.");
@@ -884,7 +856,6 @@ function showReview() {
   state.drag = null;
   clearSide();
   drawObjects();
-  // A failed map is not built again, since a half-built one would stay in the container.
   if (state.map !== false) {
     try {
       state.map ??= createTileMap(element("tile-map"), pickFromMap, { onDraw: drawOnMap, onSelect: selectOnMap, onSide: sideOnMap, rotated: () => outputMode() === "obb" });
@@ -908,7 +879,6 @@ function showReview() {
 element("review").addEventListener("change", showReview);
 element("label-view").addEventListener("change", () => pickTile(state.tileSet.length === 0 || state.tileSet.includes(currentTile().id) ? state.index : setStep(state.tiles, state.tileSet, -1, 1)));
 
-// The model class is fixed, so every option in the Model field is an EdgeTAM checkpoint.
 async function loadModel() {
   const choice = element("model").selectedOptions[0];
   if (state.modelId === choice.value) return;
@@ -923,7 +893,6 @@ function chosenSource() {
   return document.querySelector('input[name="source"]:checked').value;
 }
 
-// A hidden group is also disabled, so its required fields do not block the form.
 function showSourceFields() {
   const area = chosenSource() === "area";
   for (const [id, shown] of [["project-source", !area], ["area-source", area]]) {
@@ -938,7 +907,6 @@ async function projectSource() {
   const allMapped = element("all-tiles").checked;
   const imagery = element("imagery-override").value.trim();
   const template = imagery ? parseTileTemplate(imagery) : null;
-  // MapSwipe results are fetched once per link; reloading the page fetches them again.
   if (state.results?.link !== link) state.results = { link, ...(await loadProject(link, setStatus)) };
   const { name, fileName, rows } = state.results;
   const ownImagery = (list) => (template ? list.map((tile) => ({ ...tile, template })) : list);
@@ -970,7 +938,6 @@ async function areaSource() {
   return { tiles, allTiles: tiles, link: "", identity: storageKey, storageKey, saved: { kind: "area", template, zoom, fileName: file.name }, areaText: text, name, projectName: name, threshold: null, allMapped: false, area: file.name, summary: `${file.name}, zoom ${zoom}` };
 }
 
-// Labels that failed to save live only on this page, so another project can't replace them.
 async function savedState(source) {
   const { storageKey, areaText, identity } = source;
   await state.saving;
@@ -1028,7 +995,6 @@ async function load() {
   await showTile(restored.index);
 }
 
-// A save still being written, or one that failed, would be lost, so the browser asks before leaving; returnValue covers Chrome and Edge before 119 (https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event).
 window.addEventListener("beforeunload", (event) => {
   if (!state.saving && element("save-problem").hidden) return;
   event.preventDefault();
@@ -1045,7 +1011,6 @@ function savedSummary(record) {
   return `${labels.toLocaleString("en")} ${labels === 1 ? "label" : "labels"} on ${tiles} ${tiles === 1 ? "tile" : "tiles"}${viewed}, saved ${when}`;
 }
 
-// The area file can't be stored in the file field, so a saved area is put back as a new file with the same name.
 async function fillSource(key, source) {
   document.querySelector(`input[name="source"][value="${source.kind}"]`).checked = true;
   showSourceFields();
@@ -1089,7 +1054,6 @@ function resumeItem([key, record]) {
   return item;
 }
 
-// Download and saves read the What to label fields, so a Continue refused before the switch puts back the open project's fields.
 async function resumeSaved(key, record) {
   const opened = fieldSettings();
   const openedTiles = state.tiles;
@@ -1112,7 +1076,6 @@ async function resumeSaved(key, record) {
   }
 }
 
-// A project open in another tab holds its lock, so it can't be removed under that tab.
 async function removeSaved(key) {
   const release = await heldLock(key);
   if (!release) throw new Error("This project or area is open in another tab. Close that tab, then remove it here.");
@@ -1152,14 +1115,12 @@ function outsideLabels(tiles) {
   return count === 1 ? " 1 label is on a tile outside this project or area." : ` ${count} labels are on tiles outside this project or area.`;
 }
 
-// The tiles file holds every listed tile, viewed or not, so a later session can restore what was checked.
 function downloadTiles() {
   const fileName = outputName("tiles", "geojson");
   saveBlob(new Blob([JSON.stringify(tilesGeojson(state.tiles, state.objects, state.viewed, DETAIL_LEVELS))], { type: "application/geo+json" }), fileName);
   downloadNote(`Downloaded ${state.tiles.length} ${state.tiles.length === 1 ? "tile" : "tiles"} (${state.viewed.size} viewed) as ${fileName}.`, true);
 }
 
-// Only tiles with an object go in the labels file, so skipping past a tile never adds it.
 function download(anyway = false) {
   clearDownloadNote();
   if (element("download-kind").value === "tiles") {
@@ -1194,7 +1155,6 @@ function clearDownloadNote() {
   element("download-anyway").hidden = true;
 }
 
-// The note sits under the Download button, where the person is looking, and any edit clears it.
 function downloadNote(message, saved = false) {
   setStatus(message, !saved);
   element("download-note").textContent = message;
@@ -1291,7 +1251,6 @@ function valuesProblem(attribute, list) {
   return null;
 }
 
-// Every label needs a listed value once values are set, and a label with a value needs the attribute it belongs to.
 function valueLabelsProblem(tiles) {
   const list = values();
   const labels = tiles.flatMap((tile) => state.objects.get(tile.id));
@@ -1309,7 +1268,6 @@ function valueChoice(value, index) {
   const key = String(index + 1);
   Object.assign(input, { type: "radio", name: "value", value, checked: value === state.value });
   input.setAttribute("aria-keyshortcuts", key);
-  // A click on the value already picked fires no change event, so the click sets selected labels too.
   input.addEventListener("click", () => pickValue(value));
   input.addEventListener("change", () => { state.value = value; });
   const number = document.createElement("kbd");
@@ -1322,7 +1280,6 @@ function valueChoice(value, index) {
   return label;
 }
 
-// The value is read at each tap, so a value picked while the model runs applies to the next object.
 function pickValue(value) {
   const relabel = state.mapEdit && state.picked.length > 0;
   if (relabel && busyEditing()) return;
@@ -1337,7 +1294,6 @@ function pickValue(value) {
   if (!state.busy) setStatus(`Picked ${attributeName()}: ${value}.`);
 }
 
-// A shortcut clicks its control, so a disabled control ignores it; arrow keys on a focused choice keep moving between its options.
 let pointerFocus = false;
 document.addEventListener("pointerdown", () => { pointerFocus = true; }, true);
 
@@ -1348,7 +1304,6 @@ document.addEventListener("keydown", (event) => {
   if (!classList.contains("loaded") || classList.contains("editing")) return;
   if (event.target.closest('input:not([type="radio"]):not([type="checkbox"]), select, textarea')) return;
   const action = keyAction(event.key, event);
-  // Arrow keys move between a choice's options only when the keyboard reached it; after a click they move between tiles.
   const choosing = !pointerFocus && event.target.matches('input[type="radio"]') && (action === "previous" || action === "next");
   if (action && !choosing) {
     event.preventDefault();
@@ -1365,7 +1320,6 @@ document.addEventListener("keydown", (event) => {
   if (value !== null) pickValue(value);
 });
 
-// A key pressed while the labeller works runs once the work ends; Undo isn't kept, since it could run on another tile.
 const QUEUED_ACTIONS = new Set(["previous", "next", "tool", "review", "label"]);
 
 function runAction(action) {
@@ -1428,17 +1382,14 @@ function commitValues() {
   state.committedPick = state.value;
 }
 
-// Without this, a renamed value's labels lose their value and need a value again one by one.
 function renameValue() {
   const [before, pick] = [state.committedValues, state.committedPick];
   commitValues();
   const rename = renamedValue(before, state.committedValues);
   if (!rename) return;
   const onTiles = new Set([...state.objects.values()].flat());
-  // A Label-tab record whose label is gone can never be undone, so it is dropped and can't block the rename.
   const reachable = new Set([...onTiles, ...(state.cleared?.objects ?? [])]);
   state.labelUndo = state.labelUndo.filter((record) => reachable.has(record.items[0].object));
-  // Labels held for Undo or for restoring a cleared tile are renamed too, so bringing them back doesn't bring back a value that is gone.
   const records = [...state.mapUndo, ...state.labelUndo];
   const held = new Set([...onTiles, ...(state.cleared?.objects ?? []), ...records.flatMap((record) => record.items.map((item) => item.object))]);
   const moved = renameLabels([...held], records, rename);
@@ -1458,7 +1409,6 @@ function fieldSettings() {
   return { objectName: element("object-name").value.trim(), attribute: attributeName(), values: element("attribute-values").value };
 }
 
-// For other tiles, a field left as it was when Change opened counts as empty, so their saved settings fill it.
 function enteredSettings(identity) {
   const entered = fieldSettings();
   if (!state.identity || identity === state.identity) return entered;

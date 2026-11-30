@@ -107,7 +107,6 @@ test("an area at the limit passes, and one over it or over 1 MB is reported", ()
 
 const tileEdgeLatitude = (y, zoom) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** zoom))) * 180) / Math.PI;
 const tileEdgeLongitude = (x, zoom) => (x / 2 ** zoom) * 360 - 180;
-// A rectangle inside columns x to x + columns - 1 and rows y to y + rows - 1 at zoom 20.
 const partOverTiles = (x, y, rows, columns = 2) => {
   const [west, east] = [tileEdgeLongitude(x + 0.1, 20), tileEdgeLongitude(x + columns - 0.1, 20)];
   const [north, south] = [tileEdgeLatitude(y + 0.1, 20), tileEdgeLatitude(y + rows - 0.1, 20)];

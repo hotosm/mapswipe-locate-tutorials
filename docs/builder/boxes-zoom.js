@@ -1,7 +1,5 @@
-// At 4 times on a laptop, each pixel of the 1,024-pixel tile image is about 3 screen pixels wide.
 const MAX_SCALE = 4;
 
-// The tile zooms with a CSS transform on `view`; getBoundingClientRect follows the transform, so tap positions stay right (https://drafts.csswg.org/cssom-view/#dom-element-getboundingclientrect).
 export function createTileZoom(stage, view, onChange) {
   let scale = 1;
   let x = 0;
@@ -38,7 +36,6 @@ export function createTileZoom(stage, view, onChange) {
     zoomAt(Math.exp(-event.deltaY * 0.002), event.clientX, event.clientY);
   }, { passive: false });
 
-  // A plain drag labels, so Space or the middle button moves the zoomed tile; capture stops the drag before it reaches the labelling canvas.
   stage.addEventListener("pointerdown", (event) => {
     if (scale === 1 || !(space || event.button === 1)) return;
     event.stopPropagation();
@@ -60,7 +57,6 @@ export function createTileZoom(stage, view, onChange) {
   }, { capture: true });
   for (const type of ["pointercancel", "lostpointercapture"]) stage.addEventListener(type, () => { pan = null; }, { capture: true });
 
-  // While zoomed, Space is kept for moving, so it doesn't also press a focused button or scroll the page.
   const typing = 'input:not([type="radio"]):not([type="checkbox"]), select, textarea';
   for (const type of ["keydown", "keyup"]) {
     document.addEventListener(type, (event) => {
@@ -70,7 +66,6 @@ export function createTileZoom(stage, view, onChange) {
     });
   }
 
-  // A Space released in another window never sends keyup here.
   window.addEventListener("blur", () => { space = false; });
 
   function reset() {

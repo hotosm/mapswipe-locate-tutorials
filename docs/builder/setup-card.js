@@ -1,13 +1,10 @@
-// The setup card covers the work area until something loads, then folds into a summary line with a Change button.
 const element = (id) => document.getElementById(id);
 
-// A problem shows in red, so a message that stops the work isn't read as a passing hint.
 export function setStatus(message, problem = false) {
   for (const id of ["status", "setup-status"]) {
     element(id).textContent = message;
     element(id).classList.toggle("problem", problem);
   }
-  // A problem under the setup card's buttons can sit below a phone screen, where nobody reads it.
   if (problem && element("setup-status").getClientRects().length > 0) element("setup-status").scrollIntoView({ block: "nearest" });
 }
 
@@ -16,7 +13,6 @@ export async function copyText(text, label) {
   setStatus(`${label} copied.`);
 }
 
-// Shows the spinner while a load runs; lockSetup also disables the setup card's buttons so a second load waits.
 let running = 0;
 
 export async function working(task, { lockSetup = true } = {}) {

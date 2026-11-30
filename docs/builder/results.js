@@ -48,7 +48,6 @@ function showResults(rows) {
   map.fitBounds(bounds, { padding: 20 });
 }
 
-// The page address carries the link, so copying the address shares these results.
 async function load(link) {
   const { name, fileName, rows } = await loadProject(link, setStatus);
   showResults(rows);
@@ -101,7 +100,6 @@ element("download").addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 });
 
-// The results parameter carries a direct results link, which the project link field also reads.
 const params = new URLSearchParams(location.search);
 const sharedLink = params.get("project") ?? params.get("results");
 if (sharedLink) {

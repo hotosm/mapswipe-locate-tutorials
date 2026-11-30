@@ -168,7 +168,6 @@ map.on("click", "tasks-fill", (event) => {
   if (existing >= 0) {
     state.active = existing;
   } else {
-    // Map features are clipped to vector tiles, so the export takes the geometry from the loaded file.
     const task = state.tasks.features.find((feature) => feature.properties.tile_x === tileX && feature.properties.tile_y === tileY);
     state.scenarios.push({ geometry: task.geometry, tileX, tileY, tileZ, references: emptyReferences(state.subGridSize) });
     state.active = state.scenarios.length - 1;

@@ -6,10 +6,8 @@ const LABELLED_COLOUR = "#1f9d55";
 const LABELLED_FILL = "#4ade80";
 const UNLISTED_COLOUR = "#bdbdbd";
 const EMPTY = { type: "FeatureCollection", features: [] };
-// Below this, in screen pixels, a drag is a click and a box has no width.
 const DRAG_SCREEN_PIXELS = 6;
 
-// A loop, since spreading every point into Math.min can pass the engine's argument limit (https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Function/apply#using_apply_and_built-in_functions).
 function bounds(features) {
   const box = [Infinity, Infinity, -Infinity, -Infinity];
   for (const feature of features) {
@@ -23,27 +21,21 @@ function bounds(features) {
   return box;
 }
 
-// MapLibre allows zoom levels up to 24 (https://maplibre.org/maplibre-gl-js/docs/API/type-aliases/MapOptions/).
 function shownZoom(view) {
   return Math.min(view.maxzoom + 1, 24);
 }
 
 const HOVERED = ["boolean", ["feature-state", "hover"], false];
-// A tile with labels counts as seen even when they came from a file and the tile was never opened.
 const SEEN = ["any", ["get", "labelled"], ["get", "viewed"]];
-// Levels below the tile zoom where the grey grid starts to fade in and where it is fully drawn; MapLibre zoom counts 512-pixel tiles, so a tile is 32 pixels wide 4 levels below.
 const GRID_HIDDEN = 4.5;
 const GRID_SHOWN = 3.5;
-// Clicks reach a grey tile once its border is about a fifth drawn.
 const GRID_CLICKABLE = GRID_HIDDEN - 0.3;
 
-// Zoomed out, a tile is a few pixels wide, so only a fill shows whether it has labels.
 function fadeTiles(map, view) {
   const tileZoom = view.maxzoom - 2;
   const byZoom = (zoomedOut, zoomedIn, from, to) => ["interpolate", ["linear"], ["zoom"], tileZoom - from, zoomedOut, tileZoom - to, zoomedIn];
   map.setPaintProperty("tiles-fill", "fill-opacity", byZoom(["case", HOVERED, 0.35, SEEN, 0.4, ["get", "listed"], 0.3, 0], ["case", HOVERED, 0.1, SEEN, 0.1, 0], 3, 2));
   map.setPaintProperty("tiles-line", "line-opacity", byZoom(["case", HOVERED, 1, SEEN, 0.9, ["get", "listed"], 0.5, 0], ["case", HOVERED, 1, SEEN, 0.9, ["get", "listed"], 0.5, 1], GRID_HIDDEN, GRID_SHOWN));
-  // A thin edge, since a single bright cell on dimmed imagery reads as a pale roof once zoomed in.
   map.setPaintProperty("marked-line", "line-opacity", byZoom(0, 0.8, GRID_HIDDEN, GRID_SHOWN));
   map.setPaintProperty("tiles-halo", "line-opacity", byZoom(["case", ["get", "listed"], 0.45, 0], ["case", ["get", "listed"], 0.45, 0.45], GRID_HIDDEN, GRID_SHOWN));
 }
@@ -72,7 +64,6 @@ function addLayers(map, view) {
   map.addLayer({ id: "picked-fill", type: "fill", source: "picked", paint: { "fill-color": SELECTED_COLOUR, "fill-opacity": 0.25 } });
   map.addLayer({ id: "picked-casing", type: "line", source: "picked", paint: { "line-color": "#000000", "line-width": 7 } });
   map.addLayer({ id: "picked", type: "line", source: "picked", paint: { "line-color": "#ffffff", "line-width": 5 } });
-  // Label outlines draw over the selection ring, so a selected label still shows its value's colour.
   map.addLayer({ id: "labels-line", type: "line", source: "labels", paint: { "line-color": view.colour, "line-width": 2 } });
   map.addSource("draft", { type: "geojson", data: EMPTY });
   map.addLayer({ id: "draft", type: "line", source: "draft", paint: { "line-color": "#ffffff", "line-width": 2, "line-dasharray": [2, 2] } });
@@ -80,10 +71,7 @@ function addLayers(map, view) {
   fadeTiles(map, view);
 }
 
-// Call show() only while the container is visible; the first fitBounds needs its size.
-// onDraw gets the box ring in longitude and latitude, null when zoomed out too far, or "thin" for a box without width.
 export function createTileMap(container, onPick, { onDraw, onSelect, onSide, rotated }) {
-  // Shift+drag picks tiles, or selects labels in Edit, so MapLibre's own Shift+drag box zoom is off (https://maplibre.org/maplibre-gl-js/docs/API/type-aliases/MapOptions/#boxzoom).
   const map = new maplibregl.Map({ container, style: { version: 8, sources: {}, layers: [] }, center: [0, 0], zoom: 1, attributionControl: false, boxZoom: false, dragRotate: false, pitchWithRotate: false, keyboard: false, maxPitch: 0 });
   map.touchZoomRotate.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
@@ -93,7 +81,6 @@ export function createTileMap(container, onPick, { onDraw, onSelect, onSide, rot
   let layered = false;
   let imageryKey = null;
 
-  // Zoomed out, the tiles outside the list are hidden, so they take neither clicks nor hover until their grey borders show.
   const zoomedOut = () => map.getZoom() < shown.maxzoom - 2 - GRID_CLICKABLE;
   const hidden = ({ listed }) => !listed && (!shown || zoomedOut());
   let editing = false;
@@ -116,7 +103,6 @@ export function createTileMap(container, onPick, { onDraw, onSelect, onSide, rot
   });
   map.on("mouseleave", "tiles-fill", () => hover(null));
 
-  // MapLibre pans only with the left button (https://unpkg.com/maplibre-gl@5.24.0/src/ui/handler/mouse.ts), so the middle button, and Space with a drag in Edit, move the map, as on the Label tile.
   const surface = map.getCanvasContainer();
   let space = false;
   let drag = null;
@@ -133,7 +119,6 @@ export function createTileMap(container, onPick, { onDraw, onSelect, onSide, rot
     const { left, top } = surface.getBoundingClientRect();
     return { x: event.clientX - left, y: event.clientY - top };
   };
-  // With rotated boxes, a drag sets one side and a click or slide sets the opposite one, as on the Label tile; the side is kept in longitude and latitude so a pan in between keeps it in place.
   let side = null;
   let pointer = null;
   const toScreen = (lngLat) => {
@@ -179,7 +164,6 @@ export function createTileMap(container, onPick, { onDraw, onSelect, onSide, rot
       drawSide(point);
       return;
     }
-    // A button released outside the window sends no mouseup here.
     if ((event.buttons & (drag.pan ? 4 | 1 : 1)) === 0) {
       if (drag.tiles) map.dragPan.enable();
       drag = null;
@@ -260,7 +244,6 @@ export function createTileMap(container, onPick, { onDraw, onSelect, onSide, rot
     map.getSource("picked")?.setData(geojson);
   }
 
-  // fitBounds runs only for a new project or tile list, so the map keeps its place between reviews.
   async function render(view) {
     const first = shown === null;
     map.resize();
@@ -285,16 +268,13 @@ export function createTileMap(container, onPick, { onDraw, onSelect, onSide, rot
       map.setMaxZoom(shownZoom(view));
       map.fitBounds(bounds(view.grid.features), { padding: 40, animate: false });
     }
-    // Lighter than the Label tab's 55%, since the map shows many tiles at once.
     map.setPaintProperty("dimmed", "fill-opacity", view.dim ? 0.4 : 0);
     map.setLayoutProperty("marked-line", "visibility", view.dim ? "visible" : "none");
     shown = view;
-    // Only picked tiles are tinted, so the open tile keeps its true colours while labelling.
     map.setPaintProperty("selected-fill", "fill-opacity", view.set.length > 0 ? 0.15 : 0);
     map.getSource("selected").setData({ type: "FeatureCollection", features: (view.set.length > 0 ? view.set : [view.selected]).map((index) => view.grid.features[index]).filter(Boolean) });
   }
 
-  // Updates run one after another, so the layers are added once, and a failed update doesn't stop later ones.
   let pending = Promise.resolve();
   function show(view) {
     pending = pending.then(() => render(view), () => render(view));

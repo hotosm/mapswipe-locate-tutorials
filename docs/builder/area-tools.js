@@ -26,7 +26,6 @@ export function parseTitilerUrl(text) {
   return { tileUrl, server, query, name: file.split("?")[0].split("/").pop() };
 }
 
-// Drone mosaics pad their edges with white or black, which is not imagery.
 export function isEmptyPixel(red, green, blue, alpha) {
   if (alpha === 0) return true;
   const bright = red >= 245 && green >= 245 && blue >= 245;
@@ -43,12 +42,10 @@ export function imageryMask(rgba, width, height) {
   return mask;
 }
 
-// Some imagery records list the bbox latitudes north first; longitudes stay as listed, since west can exceed east across the antimeridian.
 export function orderedBounds([west, y1, east, y2]) {
   return [west, Math.min(y1, y2), east, Math.max(y1, y2)];
 }
 
-// The preview covers the image bounds in EPSG:4326, so pixels map linearly to degrees.
 export function pixelToLonLat([west, south, east, north], width, height) {
   return ([x, y]) => [west + (x / width) * (east - west), north - (y / height) * (north - south)];
 }
@@ -66,7 +63,6 @@ export function tileAt(longitude, latitude, zoom) {
   return { x: tileX(longitude, zoom), y: tileY(latitude, zoom) };
 }
 
-// An estimate: MapSwipe groups tiles in strips three rows tall and an even number of columns wide.
 export function tileCount([west, south, east, north], zoom) {
   const columns = tileX(east, zoom) - tileX(west, zoom) + 1;
   const rows = tileY(south, zoom) - tileY(north, zoom) + 1;
@@ -79,7 +75,6 @@ function ringBounds(ring) {
   return [Math.min(...longitudes), Math.min(...latitudes), Math.max(...longitudes), Math.max(...latitudes)];
 }
 
-// Processing cuts the area into strips three rows tall from its northmost tile, then each part into its own columns.
 export function multiPolygonTileCount(coordinates, zoom) {
   const bounds = coordinates.map(([outer]) => ringBounds(outer));
   const firstRow = tileY(Math.max(...bounds.map(([, , , north]) => north)), zoom);
@@ -98,7 +93,6 @@ function tileLatitude(y, zoom) {
   return (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / 2 ** zoom))) * 180) / Math.PI;
 }
 
-// The manager maps 2x2, 4x4 and 8x8 to one, two and three zoom levels deeper, so cell edges are tile edges at that zoom.
 export function gridLines([west, south, east, north], zoom, cellsPerSide) {
   const cellZoom = zoom + Math.log2(cellsPerSide);
   const firstX = tileX(west, cellZoom);
@@ -117,12 +111,10 @@ export function gridLines([west, south, east, north], zoom, cellsPerSide) {
   return { type: "FeatureCollection", features: lines };
 }
 
-// A Web Mercator tile is 40,075,016.686 m (the equator) wide at zoom 0, and shrinks with the cosine of the latitude.
 export function cellMetres(latitude, zoom, cellsPerSide) {
   return (40075016.686 * Math.cos((latitude * Math.PI) / 180)) / 2 ** zoom / cellsPerSide;
 }
 
-// The zoom whose 256 px tile pixel is closest to the image's ground sample distance, as titiler picks the tilejson maxzoom.
 export function finestZoom(latitude, gsdMetres) {
   return Math.round(Math.log2(cellMetres(latitude, 0, 256) / gsdMetres));
 }
@@ -139,7 +131,6 @@ export function itemUrl(id) {
   return `${RASTER_API}/collections/openaerialmap/items/${id}`;
 }
 
-// The server ignores bidx, fails on four-band images and greys out unranged expressions, so bands go in as a ranged expression (the record's, or 0 to 255).
 export function renderQuery(browse = {}) {
   const expression = browse.expression ?? (browse.bidx ?? [1, 2, 3]).map((band) => `b${band}`).join(";");
   const parts = [`assets=${browse.assets?.[0] ?? "visual"}`, `expression=${expression}`];
@@ -150,7 +141,6 @@ export function renderQuery(browse = {}) {
   return parts.join("&");
 }
 
-// The backend refuses an area larger than 5·4^(23−zoom) km², and the manager a file over 1 MB.
 const MAX_FILE_BYTES = 1024 * 1024;
 
 export function maxAreaSquareKm(zoom) {

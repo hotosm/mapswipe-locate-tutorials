@@ -1,4 +1,3 @@
-// MapLibre fires dataloading when it starts fetching a tile or source and idle once everything is drawn.
 export function showMapLoading(map) {
   const badge = document.createElement("div");
   badge.className = "map-loading";

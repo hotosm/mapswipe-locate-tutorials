@@ -12,14 +12,12 @@ function httpsUrl(link, hosts) {
   return plain && hosts.includes(url.hostname) ? url : null;
 }
 
-// A shared page address makes the viewer's browser fetch the link, so only MapSwipe hosts are read.
 export function checkResultsLink(link) {
   const url = httpsUrl(link, RESULTS_HOSTS);
   if (!url) throw new Error(`Only results links from ${RESULTS_HOSTS.join(" or ")} are read.`);
   return url.href;
 }
 
-// Website project pages are static and readable from any site; stage projects are often missing there, so direct results links are read too.
 export function projectLink(link) {
   const page = httpsUrl(link, WEBSITE_HOSTS);
   if (page && PROJECT_PATH.test(page.pathname)) return { page: page.href };
@@ -27,7 +25,6 @@ export function projectLink(link) {
   throw new Error("Paste the project page link from mapswipe.org, for example https://mapswipe.org/en/projects/<id>/.");
 }
 
-// The website embeds each project's data, export links included, as JSON in the page.
 export function projectResults(html) {
   const data = html.match(/<script id="__NEXT_DATA__" type="application\/json">(.*?)<\/script>/s);
   if (!data) throw new Error("This page has no project data.");
@@ -56,17 +53,14 @@ export function subGridSize(rows) {
   return size;
 }
 
-// Projects without Multiple Features have no 2_count column.
 export function positiveCount(row) {
   return row["1_count"] + (row["2_count"] ?? 0);
 }
 
-// A tie between Single and Multiple counts as Multiple.
 export function cellAnswer(row) {
   return (row["2_count"] ?? 0) >= row["1_count"] ? "Multiple Features" : "Single Feature";
 }
 
-// Compared in whole numbers so that, for example, 29 of 100 passes a 29% threshold.
 export function passesThreshold(row, thresholdPercent) {
   return row.total_count > 0 && positiveCount(row) * 100 >= thresholdPercent * row.total_count;
 }
@@ -78,7 +72,6 @@ export function tileFractionToLonLat(x, y, zoom) {
   return [longitude, latitude];
 }
 
-// Cells are counted row by row from the top left, split evenly in Web Mercator.
 export function cellPolygon(tileX, tileY, zoom, size, cell) {
   const west = tileX + (cell % size) / size;
   const north = tileY + Math.floor(cell / size) / size;
@@ -119,7 +112,6 @@ export function resultsBounds(rows) {
 
 const OPENAERIALMAP_TILES = /^https?:\/\/tiles\.openaerialmap\.org\/([0-9a-f]+\/\d+\/[0-9a-f]+)\/\{z\}\/\{x\}\/\{y\}(\.png)?$/;
 
-// tiles.openaerialmap.org answers with a redirect to this titiler address that carries no CORS header, so browsers stop there.
 function browserReadableTemplate(template) {
   const openAerialMap = template.match(OPENAERIALMAP_TILES);
   if (!openAerialMap) return template;

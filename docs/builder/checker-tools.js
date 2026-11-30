@@ -1,4 +1,3 @@
-// Checks on a delivered labels.geojson that need only the file; self-crossings and the area of interest use turf in checker.js.
 import { LABEL_PROPERTIES, ringArea } from "./boxes-tools.js";
 
 export const TARGET_OBJECTS = 1000;
@@ -17,7 +16,6 @@ export function parseLabels(text) {
   }
 }
 
-// Feature numbers start at 1, as a person counts them in the file.
 export function featureList(numbers) {
   const shown = numbers.slice(0, LISTED_FEATURE_LIMIT).join(", ");
   return numbers.length > LISTED_FEATURE_LIMIT ? `${shown} and ${numbers.length - LISTED_FEATURE_LIMIT} more` : shown;
@@ -59,7 +57,6 @@ function positions(geometry) {
 
 const isPosition = (position) => Array.isArray(position) && position.length >= 2 && position.every(Number.isFinite);
 
-// A polygon or line whose coordinates nest at the depth its type asks for; the other checks read only these.
 export function isWellFormed(feature) {
   const geometry = feature.geometry;
   return geometry?.type in POSITION_DEPTH && Array.isArray(geometry.coordinates) && positions(geometry).every(isPosition);
@@ -81,7 +78,6 @@ export function lonLatCheck(geojson) {
   return checkResult(title, bad, "Coordinates outside longitude and latitude");
 }
 
-// Only these features reach the map and the measures: a projected file would place them far outside the world.
 export function isMappable(feature) {
   return isWellFormed(feature) && !positions(feature.geometry).some(outsideLonLat);
 }
@@ -110,12 +106,10 @@ function ringProblem(ring) {
   return first[0] !== last[0] || first[1] !== last[1] || ringArea(ring) === 0;
 }
 
-// A line with every position on one point has no length.
 function lineProblem(line) {
   return line.length < 2 || line.every(([x, y]) => x === line[0][0] && y === line[0][1]);
 }
 
-// A ring needs four positions with the last equal to the first, and a line two positions (RFC 7946, sections 3.1.4 and 3.1.6).
 export function hasBrokenShape(geometry) {
   if (geometry.type === "Polygon") return geometry.coordinates.some(ringProblem);
   if (geometry.type === "MultiPolygon") return geometry.coordinates.flat().some(ringProblem);
@@ -134,7 +128,6 @@ export function closedShapeCheck(geojson) {
 const samePosition = (a, b) => a[0] === b[0] && a[1] === b[1];
 const closeRing = (ring) => (ring.length >= 3 && !samePosition(ring[0], ring.at(-1)) ? [...ring, ring[0]] : ring);
 
-// A ring with fewer than three positions stays broken, as no outline can be made from it.
 export function withClosedRings(geojson) {
   const close = (feature) => {
     if (!isWellFormed(feature)) return feature;
@@ -166,13 +159,11 @@ export function duplicateCheck(geojson) {
   return repeatedKeys(geojson.features, featureKey).some(Boolean) ? { ...result, fix: "duplicates" } : result;
 }
 
-// Only exact copies go, so the same shape with two different classes stays for a person to decide.
 export function withoutDuplicates(geojson) {
   const repeated = repeatedKeys(geojson.features, featureKey);
   return { ...geojson, features: geojson.features.filter((_feature, index) => !repeated[index]) };
 }
 
-// Properties that the auto labeller writes for its own use; any other property can hold the object's type.
 export function typeKeys(geojson) {
   const keys = new Set(geojson.features.flatMap((feature) => Object.keys(feature.properties ?? {})));
   return [...keys].filter((key) => !LABEL_PROPERTIES.includes(key)).sort();
@@ -194,19 +185,16 @@ export function typeCounts(geojson, typeKey) {
 
 export const isLine = (feature) => ["LineString", "MultiLineString"].includes(feature.geometry?.type);
 
-// A file holds lines when every feature with a usable shape is a line, as roads and drains from the HOT Export Tool.
 export function holdsLines(geojson) {
   const shaped = geojson.features.filter(isWellFormed);
   return shaped.length > 0 && shaped.every(isLine);
 }
 
-// The auto labeller names each label's tile as zoom-x-y, which gives the project zoom.
 export function zoomFromTileIds(geojson) {
   const tileId = geojson.features.map((feature) => feature.properties?.tile_id).find((value) => /^\d+-\d+-\d+$/.test(value ?? ""));
   return tileId ? Number(tileId.split("-")[0]) : null;
 }
 
-// The measures are passed in so the table runs without turf and tile-cover: lineKilometres(feature) and featureTiles(feature), a list of tile keys.
 export function typeTable(geojson, typeKey, { lineKilometres, featureTiles }) {
   const total = geojson.features.length;
   const kilometres = new Map();
@@ -226,7 +214,6 @@ export function typeTable(geojson, typeKey, { lineKilometres, featureTiles }) {
   }));
 }
 
-// Labels without a type value count toward no type, so they can't reach the target.
 export function topType(counts) {
   return counts.find(([name]) => name !== NO_TYPE) ?? ["", 0];
 }
@@ -242,7 +229,6 @@ export function topLineRow(rows) {
   return rows.filter((row) => row.label !== NO_TYPE).sort((a, b) => b.tiles - a.tiles)[0] ?? null;
 }
 
-// Lines are counted by the tiles they touch at the project zoom, one training image each; the type with the most tiles counts.
 export function lineTargetCheck(rows, zoom) {
   const title = `At least ${TARGET_OBJECTS.toLocaleString("en")} tiles of one type`;
   if (zoom === null) return { title, ok: false, detail: "Choose the project zoom to count the tiles the lines touch." };
@@ -252,12 +238,10 @@ export function lineTargetCheck(rows, zoom) {
   return { title, ok: top.tiles >= TARGET_OBJECTS, detail: summary };
 }
 
-// Each tile counts once, however many labels or types touch it.
 export function labelledTiles(geojson, featureTiles) {
   return new Set(geojson.features.filter(isMappable).flatMap(featureTiles)).size;
 }
 
-// Each tile is one training image: below the minimum the delivery isn't accepted, and between the minimum and the target it is accepted with a warning.
 export function spreadCheck(tiles, zoom) {
   const title = `Spread over at least ${SPREAD_TILES.toLocaleString("en")} tiles`;
   if (zoom === null) return { title, ok: false, warning: true, detail: "Choose the project zoom to count the tiles the labels touch." };
@@ -267,7 +251,6 @@ export function spreadCheck(tiles, zoom) {
   return { title, ok: false, detail: `${detail} Below ${MINIMUM_SPREAD_TILES} tiles isn't accepted; label a larger area.` };
 }
 
-// The checks on the file itself; each one after the first reads a FeatureCollection.
 export function fileChecks(geojson) {
   const collection = collectionCheck(geojson);
   if (!collection.ok) return [collection];

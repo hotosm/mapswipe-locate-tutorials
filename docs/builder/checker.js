@@ -6,7 +6,6 @@ import { foldSetup, setStatus, working } from "./setup-card.js";
 
 const EXAMPLE_LABELS = "../examples/files/stellenbosch-roofs-labels.geojson";
 const EXAMPLE_AREA = "../examples/files/stellenbosch-roofs-aoi.geojson";
-// The zoom of the training dataset the example comes from; whole buildings lack a tile_id to read it from.
 const EXAMPLE_ZOOM = 19;
 const state = { labels: null, area: null, name: "", fixed: false };
 const element = (id) => document.getElementById(id);
@@ -27,7 +26,6 @@ function crossingCheck(features) {
   return { title: "Outlines that don't cross themselves", ok: bad.length === 0, detail: bad.length ? `An outline crosses itself: feature ${featureList(bad)}.` : "", bad };
 }
 
-// A label counts as inside when a point on it is inside a shape of the area of interest; a label cut by the area's edge still counts.
 function areaCheck(features, area) {
   const shapes = area.features.filter(isPolygon);
   const drawn = features.flatMap((feature, index) => (isWellFormed(feature) ? [[feature, index + 1]] : []));
@@ -121,7 +119,6 @@ function showCounts(rows, withLines, withTiles) {
   }));
 }
 
-// The same line and bar as the auto labeller: the most common type against the target, green once reached; lines count the tiles of the type with the most.
 function showTarget(label, top, unit) {
   const { percent, reached } = targetProgress(top, TARGET_OBJECTS);
   const target = `${TARGET_OBJECTS.toLocaleString("en")} ${unit}`;
@@ -131,7 +128,6 @@ function showTarget(label, top, unit) {
   element("target-summary").hidden = false;
 }
 
-// The tiles bar takes its colour from the spread check.
 function showSpread(tiles, zoom, spread) {
   element("spread-summary").hidden = tiles === null;
   if (tiles === null) return;
@@ -156,7 +152,6 @@ function showMap(labels, area, problems, imageryOk) {
   if (map.getLayer("imagery")) map.removeLayer("imagery");
   if (map.getSource("imagery")) map.removeSource("imagery");
   if (imageryOk) {
-    // Tiles load a box's width beyond the labels on each side, which covers the padded fit and keeps requests near the project.
     const [west, south, east, north] = turf.bbox({ type: "FeatureCollection", features: [...labels.features.filter(isMappable), ...(area?.features.filter(isMappable) ?? [])] });
     const [width, height] = [east - west, north - south];
     const reach = [Math.max(west - width, -180), Math.max(south - height, -85), Math.min(east + width, 180), Math.min(north + height, 85)];
@@ -171,7 +166,6 @@ function showMap(labels, area, problems, imageryOk) {
     { id: "labels-fill", type: "fill", source: "labels", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": colour, "fill-opacity": 0.15 } },
     { id: "labels-line", type: "line", source: "labels", paint: { "line-color": colour, "line-width": 2 } },
   ]);
-  // A dot marks each box or outline so small ones show when zoomed out, and each label with a problem at every zoom, so a flat one can still be found.
   const centres = drawn.filter((feature) => !isLine(feature) || feature.properties._problem).map((feature) => turf.centroid(feature, { properties: feature.properties }));
   replaceSource("centres", { type: "geojson", data: { type: "FeatureCollection", features: centres } }, [
     { id: "label-points", type: "circle", source: "centres", maxzoom: 16, filter: ["!", ["get", "_problem"]], paint: { "circle-radius": 4, "circle-color": "#ffd500", "circle-stroke-width": 1, "circle-stroke-color": "#16181d" } },
@@ -181,7 +175,6 @@ function showMap(labels, area, problems, imageryOk) {
     { id: "area-line", type: "line", source: "area", paint: { "line-color": "#ffffff", "line-width": 2, "line-dasharray": [2, 2] } },
   ]);
   element("area-hint").hidden = !area;
-  // The map shrinks when the side panel appears on a phone, so it takes its new size before fitting.
   map.resize();
   const shown = [...drawn, ...(area?.features.filter(isMappable) ?? [])];
   if (drawn.length > 0) map.fitBounds(turf.bbox({ type: "FeatureCollection", features: shown }), { padding: 40, maxZoom: 20 });
@@ -224,7 +217,6 @@ function showTypeChoice(labels) {
   const keys = labels.type === "FeatureCollection" && Array.isArray(labels.features) ? typeKeys(labels) : [];
   const options = [new Option("object_name only", ""), ...keys.map((key) => new Option(key, key))];
   element("type-key").replaceChildren(...options);
-  // A file from the auto labeller holds at most one extra property, its attribute, which is the type.
   if (keys.length === 1) element("type-key").value = keys[0];
   element("type-choice").hidden = keys.length === 0;
 }
@@ -244,7 +236,6 @@ function areaFeatures(geojson) {
   throw new Error("An area of interest file isn't a GeoJSON Feature or FeatureCollection.");
 }
 
-// Several Locate projects bring one area file each; together they form the area of interest.
 async function load(labelsSource, areaSources, name, fileName, knownZoom = null) {
   setStatus("Reading the files...");
   const labels = await readGeojson(labelsSource);
@@ -298,7 +289,6 @@ const phoneWidth = window.matchMedia("(max-width: 800px)");
 for (const layer of ["labels-fill", "labels-line", "label-points", "problem-points"]) {
   map.on("click", layer, (event) => {
     new maplibregl.Popup({ maxWidth: "min(360px, calc(100vw - 32px))" }).setLngLat(event.lngLat).setDOMContent(propertyTable(event.features[0].properties)).addTo(map);
-    // On a phone the popup is nearly as wide as the map, so the label moves to the centre for the popup to fit.
     if (phoneWidth.matches) map.easeTo({ center: event.lngLat });
   });
   map.on("mouseenter", layer, () => { map.getCanvas().style.cursor = "pointer"; });

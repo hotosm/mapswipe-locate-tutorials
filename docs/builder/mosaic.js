@@ -42,7 +42,6 @@ function addImageInput(value = "") {
   return input;
 }
 
-// A mosaic needs two images, so the last two rows cannot be removed.
 function updateRemoveButtons() {
   const buttons = element("image-inputs").querySelectorAll("button");
   for (const button of buttons) button.disabled = buttons.length <= 2;

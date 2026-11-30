@@ -6,13 +6,10 @@ import { fetchItem, imageTitle, mosaicTileUrl, parseImageIdsFromLink, rangeWarni
 import { showMapLoading } from "./map-loading.js";
 import { copyText, foldSetup, setStatus, working } from "./setup-card.js";
 
-// The imagery API can take minutes to render a 1024 px preview it has not made before, and 512 px takes seconds.
 const PREVIEW_SIZE = 512;
-// Patches smaller than 2000 m² are white roofs or specks, not gaps in the imagery.
 const MIN_PATCH_SQUARE_METRES = 2000;
 
 const EXAMPLE_IMAGE = "https://imagery.hotosm.org/browse?selected_id=69075f1de47603686de24fe8";
-// A map zoom three levels above the project zoom shows each tile 64 pixels wide; further out the lines merge.
 const GRID_ZOOM_SPAN = 3;
 const state = { footprint: null, area: null, zoom: 20, cells: 4, load: 0, tileUrl: "", finest: undefined, gsd: undefined };
 const element = (id) => document.getElementById(id);
@@ -53,7 +50,6 @@ function download(name, blob) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
-// Terra Draw's layers stay on top, so drawn shapes and their corners can be seen and grabbed.
 function drawingLayer() {
   return map.getStyle().layers.find(({ id }) => id.startsWith("td-"))?.id;
 }
@@ -94,7 +90,6 @@ function showVolunteerView() {
   cells.replaceChildren(...Array.from({ length: state.cells ** 2 }, () => document.createElement("span")));
 }
 
-// The middle of the image bounds can fall on a gap or an edge, so the map starts on the point deepest inside the imagery.
 function centreOnImagery() {
   const [west, south, east, north] = turf.bbox(state.footprint);
   const spacing = Math.max(east - west, north - south) / 20;
@@ -120,7 +115,6 @@ function joined(features) {
   return features.length === 1 ? features[0] : turf.union(turf.featureCollection(features));
 }
 
-// Every drawn shape is cut to the footprint, and the pieces together form one MultiPolygon feature.
 function chosenArea() {
   const drawn = drawnPolygons();
   if (drawn.length === 0) return state.footprint;
@@ -190,7 +184,6 @@ async function findFootprint({ name, bbox, preview }) {
   return turf.simplify(footprint, { tolerance: (bbox[2] - bbox[0]) / width, highQuality: true });
 }
 
-// Images can lie far apart, so each one in the list zooms the map to its footprint.
 function showImageList(images, footprints) {
   element("image-list").replaceChildren(...images.map(({ name }, index) => {
     const button = document.createElement("button");
@@ -209,7 +202,6 @@ async function openAerialMapImagery(ids) {
   const items = await Promise.all(ids.map(fetchItem));
   const bounds = unionBounds(items.map((item) => item.bbox));
   const latitude = (bounds[1] + bounds[3]) / 2;
-  // A mosaic is as sharp as its coarsest image; without the resolution of every image, the note stays hidden.
   const resolutions = items.map((item) => item.properties.gsd).filter((gsd) => gsd > 0);
   const gsd = resolutions.length === items.length ? Math.max(...resolutions) : undefined;
   return {
@@ -223,7 +215,6 @@ async function openAerialMapImagery(ids) {
   };
 }
 
-// TiTiler takes the tilejson maxzoom from the file's resolution (rio-tiler io/base.py _maxzoom).
 async function titilerImagery({ tileUrl, server, query, name }) {
   const response = await fetch(`${server}/cog/WebMercatorQuad/tilejson.json?${query}`).catch((error) => {
     if (!(error instanceof TypeError)) throw error;
@@ -253,7 +244,6 @@ function clearArea() {
 element("setup").addEventListener("submit", (event) => {
   event.preventDefault();
   working(async () => {
-    // A newer Load replaces this one while its requests are still running.
     const load = ++state.load;
     const isCurrent = () => load === state.load;
     try {
