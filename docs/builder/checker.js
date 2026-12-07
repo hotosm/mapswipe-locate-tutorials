@@ -1,5 +1,5 @@
 import { tiles as coverTiles } from "https://cdn.jsdelivr.net/npm/@mapbox/tile-cover@3.0.2/+esm";
-import { TARGET_OBJECTS, collectionCheck, commonObjectName, imageryUrlCheck, withClosedRings, withImageryUrl, withObjectName, withoutDuplicates, featureList, fileChecks, holdsLines, isLine, isMappable, isWellFormed, labelledTiles, linkedFiles, lineTargetCheck, parseLabels, SPREAD_TILES, spreadCheck, targetCheck, topLineRow, topType, typeCounts, typeKeys, typeTable, zoomFromTileIds } from "./checker-tools.js";
+import { TARGET_OBJECTS, collectionCheck, commonObjectName, imageryUrlCheck, withClosedRings, withImageryUrl, withObjectName, withoutDuplicates, featureList, fileChecks, holdsLines, isLine, isMappable, isWellFormed, labelledTiles, linkedFiles, lineTargetCheck, parseLabels, SPREAD_TILES, spreadCheck, targetCheck, topLineRow, topType, typeCounts, typeKeys, typeTable, chosenTypeKey, zoomFromTileIds } from "./checker-tools.js";
 import { targetProgress } from "./boxes-tools.js";
 import { showMapLoading } from "./map-loading.js";
 import { foldSetup, setStatus, working } from "./setup-card.js";
@@ -217,11 +217,12 @@ function check() {
   if (collection.ok) showMap(labels, area, problemNumbers(checks), imagery.ok || state.imagery !== null);
 }
 
-function showTypeChoice(labels) {
+function showTypeChoice(labels, type) {
   const keys = labels.type === "FeatureCollection" && Array.isArray(labels.features) ? typeKeys(labels) : [];
   const options = [new Option("object_name only", ""), ...keys.map((key) => new Option(key, key))];
   element("type-key").replaceChildren(...options);
-  if (keys.length === 1) element("type-key").value = keys[0];
+  const chosen = chosenTypeKey(keys, type);
+  if (chosen) element("type-key").value = chosen;
   element("type-choice").hidden = keys.length === 0;
 }
 
@@ -240,7 +241,7 @@ function areaFeatures(geojson) {
   throw new Error("An area of interest file isn't a GeoJSON Feature or FeatureCollection.");
 }
 
-async function load(labelsSource, areaSources, name, fileName, knownZoom = null, imagery = null) {
+async function load(labelsSource, areaSources, name, fileName, knownZoom = null, imagery = null, type = null) {
   setStatus("Reading the files...");
   const labels = await readGeojson(labelsSource);
   const areas = await Promise.all(areaSources.map(readGeojson));
@@ -251,12 +252,13 @@ async function load(labelsSource, areaSources, name, fileName, knownZoom = null,
   state.area = area;
   state.name = fileName;
   state.fixed = false;
-  showTypeChoice(labels);
+  showTypeChoice(labels, type);
   const zoom = knownZoom ?? (collectionCheck(labels).ok ? zoomFromTileIds(labels) : null);
   const listed = [...element("zoom").options].some((option) => option.value === String(zoom));
   element("zoom").value = listed ? String(zoom) : "";
   foldSetup(name);
   check();
+  if (type && element("type-key").value !== type) setStatus(`${element("status").textContent} The labels lack the attribute ${type}; choose the type attribute.`);
   if (zoom !== null && !listed) setStatus(`${element("status").textContent} The labels' tile_id gives zoom ${zoom}, outside 14 to 22; choose the project zoom.`);
 }
 
@@ -282,7 +284,10 @@ if (linked) {
   const fileName = linked.labels.split("?")[0].split("/").pop();
   linkedView = openedAtPlace;
   element("check-list").open = false;
-  working(() => load(linked.labels, linked.areas, fileName, fileName, null, linked.imagery)).catch((error) => {
+  working(async () => {
+    await map.once("load");
+    await load(linked.labels, linked.areas, fileName, fileName, null, linked.imagery, linked.type);
+  }).catch((error) => {
     linkedView = false;
     showError(error);
   });

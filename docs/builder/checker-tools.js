@@ -54,7 +54,7 @@ export function withImageryUrl(geojson, url) {
 export function linkedFiles(search) {
   const params = new URLSearchParams(search);
   const labels = params.get("labels");
-  return labels ? { labels, areas: params.getAll("aoi"), imagery: params.get("imagery") } : null;
+  return labels ? { labels, areas: params.getAll("aoi"), imagery: params.get("imagery"), type: params.get("type") } : null;
 }
 
 function positions(geometry) {
@@ -173,6 +173,10 @@ export function withoutDuplicates(geojson) {
 export function typeKeys(geojson) {
   const keys = new Set(geojson.features.flatMap((feature) => Object.keys(feature.properties ?? {})));
   return [...keys].filter((key) => !LABEL_PROPERTIES.includes(key)).sort();
+}
+
+export function chosenTypeKey(keys, type) {
+  return [type, "class"].find((key) => keys.includes(key)) ?? (keys.length === 1 ? keys[0] : null);
 }
 
 function typeLabel(feature, typeKey) {
