@@ -2,12 +2,20 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { closedShapeCheck, collectionCheck, commonObjectName, withClosedRings, withImageryUrl, withObjectName, withoutDuplicates, duplicateCheck, featureList, fileChecks, hasBrokenShape, imageryUrlCheck, isLine, isMappable, isWellFormed, lonLatCheck, objectNameCheck, parseLabels, shapeCheck, labelledTiles, spreadCheck, holdsLines, lineTargetCheck, targetCheck, topType, typeCounts, typeKeys, typeTable, zoomFromTileIds } from "../docs/builder/checker-tools.js";
+import { closedShapeCheck, collectionCheck, commonObjectName, withClosedRings, withImageryUrl, withObjectName, withoutDuplicates, duplicateCheck, featureList, fileChecks, hasBrokenShape, imageryUrlCheck, isLine, isMappable, isWellFormed, linkedFiles, lonLatCheck, objectNameCheck, parseLabels, shapeCheck, labelledTiles, spreadCheck, holdsLines, lineTargetCheck, targetCheck, topType, typeCounts, typeKeys, typeTable, zoomFromTileIds } from "../docs/builder/checker-tools.js";
 
 const TILE_URL = "https://tiles.imagery.hotosm.org/raster/collections/openaerialmap/items/69075f1de47603686de24fe8/tiles/WebMercatorQuad/{z}/{x}/{y}?assets=visual&expression=b1;b2;b3&rescale=0,255&nodata=0";
 const square = (x, y, size = 0.0001) => ({ type: "Polygon", coordinates: [[[x, y], [x + size, y], [x + size, y + size], [x, y + size], [x, y]]] });
 const feature = (geometry, properties = { object_name: "solar panel" }) => ({ type: "Feature", geometry, properties });
 const labels = (features, extra = { imagery_url: TILE_URL }) => ({ type: "FeatureCollection", ...extra, features });
+
+test("a link names the labels, every area and the imagery", () => {
+  const search = `?labels=https%3A%2F%2Fa.org%2Flabels.geojson&aoi=https%3A%2F%2Fa.org%2F1.geojson&aoi=https%3A%2F%2Fa.org%2F2.geojson&imagery=${encodeURIComponent(TILE_URL)}`;
+  assert.deepEqual(linkedFiles(search), { labels: "https://a.org/labels.geojson", areas: ["https://a.org/1.geojson", "https://a.org/2.geojson"], imagery: TILE_URL });
+  assert.deepEqual(linkedFiles("?labels=https%3A%2F%2Fa.org%2Flabels.geojson"), { labels: "https://a.org/labels.geojson", areas: [], imagery: null });
+  assert.equal(linkedFiles("?aoi=https%3A%2F%2Fa.org%2F1.geojson"), null);
+  assert.equal(linkedFiles(""), null);
+});
 
 test("invalid JSON is reported with the parser's reason", () => {
   assert.throws(() => parseLabels("{\"type\": "), /The file isn't valid JSON/);

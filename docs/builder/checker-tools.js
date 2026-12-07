@@ -51,6 +51,12 @@ export function withImageryUrl(geojson, url) {
   return { type, imagery_url: url.trim(), ...rest };
 }
 
+export function linkedFiles(search) {
+  const params = new URLSearchParams(search);
+  const labels = params.get("labels");
+  return labels ? { labels, areas: params.getAll("aoi"), imagery: params.get("imagery") } : null;
+}
+
 function positions(geometry) {
   return [geometry.coordinates].flat(POSITION_DEPTH[geometry.type]);
 }

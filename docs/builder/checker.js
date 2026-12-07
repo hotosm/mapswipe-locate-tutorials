@@ -1,5 +1,5 @@
 import { tiles as coverTiles } from "https://cdn.jsdelivr.net/npm/@mapbox/tile-cover@3.0.2/+esm";
-import { TARGET_OBJECTS, collectionCheck, commonObjectName, imageryUrlCheck, withClosedRings, withImageryUrl, withObjectName, withoutDuplicates, featureList, fileChecks, holdsLines, isLine, isMappable, isWellFormed, labelledTiles, lineTargetCheck, parseLabels, SPREAD_TILES, spreadCheck, targetCheck, topLineRow, topType, typeCounts, typeKeys, typeTable, zoomFromTileIds } from "./checker-tools.js";
+import { TARGET_OBJECTS, collectionCheck, commonObjectName, imageryUrlCheck, withClosedRings, withImageryUrl, withObjectName, withoutDuplicates, featureList, fileChecks, holdsLines, isLine, isMappable, isWellFormed, labelledTiles, linkedFiles, lineTargetCheck, parseLabels, SPREAD_TILES, spreadCheck, targetCheck, topLineRow, topType, typeCounts, typeKeys, typeTable, zoomFromTileIds } from "./checker-tools.js";
 import { targetProgress } from "./boxes-tools.js";
 import { showMapLoading } from "./map-loading.js";
 import { foldSetup, setStatus, working } from "./setup-card.js";
@@ -7,14 +7,16 @@ import { foldSetup, setStatus, working } from "./setup-card.js";
 const EXAMPLE_LABELS = "../examples/files/stellenbosch-roofs-labels.geojson";
 const EXAMPLE_AREA = "../examples/files/stellenbosch-roofs-aoi.geojson";
 const EXAMPLE_ZOOM = 19;
-const state = { labels: null, area: null, name: "", fixed: false };
+const state = { labels: null, area: null, imagery: null, name: "", fixed: false };
 const element = (id) => document.getElementById(id);
+let linkedView = false;
 
 const map = new maplibregl.Map({
   container: "map",
   style: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#e9ecf1" } }] },
   center: [0, 20],
   zoom: 1,
+  hash: true,
 });
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
 showMapLoading(map);
@@ -155,7 +157,7 @@ function showMap(labels, area, problems, imageryOk) {
     const [west, south, east, north] = turf.bbox({ type: "FeatureCollection", features: [...labels.features.filter(isMappable), ...(area?.features.filter(isMappable) ?? [])] });
     const [width, height] = [east - west, north - south];
     const reach = [Math.max(west - width, -180), Math.max(south - height, -85), Math.min(east + width, 180), Math.min(north + height, 85)];
-    map.addSource("imagery", { type: "raster", tiles: [labels.imagery_url], tileSize: 256, maxzoom: 22, bounds: reach });
+    map.addSource("imagery", { type: "raster", tiles: [state.imagery ?? labels.imagery_url], tileSize: 256, maxzoom: 22, bounds: reach });
     map.addLayer({ id: "imagery", type: "raster", source: "imagery" }, map.getLayer("labels-fill") ? "labels-fill" : undefined);
   }
   const drawn = labels.features
@@ -177,7 +179,8 @@ function showMap(labels, area, problems, imageryOk) {
   element("area-hint").hidden = !area;
   map.resize();
   const shown = [...drawn, ...(area?.features.filter(isMappable) ?? [])];
-  if (drawn.length > 0) map.fitBounds(turf.bbox({ type: "FeatureCollection", features: shown }), { padding: 40, maxZoom: 20 });
+  if (drawn.length > 0 && !linkedView) map.fitBounds(turf.bbox({ type: "FeatureCollection", features: shown }), { padding: 40, maxZoom: 20 });
+  linkedView = false;
 }
 
 function check() {
@@ -210,7 +213,7 @@ function check() {
   const count = collection.ok ? labels.features.length : 0;
   const warned = warnings ? `, ${warnings}\u00a0${warnings === 1 ? "warning" : "warnings"}` : "";
   setStatus(`${count.toLocaleString("en")} ${count === 1 ? "feature" : "features"}. Checks: ${passed} passed, ${toFix} to fix${warned}.`);
-  if (collection.ok) showMap(labels, area, problemNumbers(checks), imagery.ok);
+  if (collection.ok) showMap(labels, area, problemNumbers(checks), imagery.ok || state.imagery !== null);
 }
 
 function showTypeChoice(labels) {
@@ -224,7 +227,7 @@ function showTypeChoice(labels) {
 async function readGeojson(source) {
   if (typeof source === "string") {
     const response = await fetch(source);
-    if (!response.ok) throw new Error(`The example failed to load (HTTP ${response.status}).`);
+    if (!response.ok) throw new Error(`${source} failed to load (HTTP ${response.status}).`);
     return parseLabels(await response.text());
   }
   return parseLabels(await source.text());
@@ -236,13 +239,14 @@ function areaFeatures(geojson) {
   throw new Error("An area of interest file isn't a GeoJSON Feature or FeatureCollection.");
 }
 
-async function load(labelsSource, areaSources, name, fileName, knownZoom = null) {
+async function load(labelsSource, areaSources, name, fileName, knownZoom = null, imagery = null) {
   setStatus("Reading the files...");
   const labels = await readGeojson(labelsSource);
   const areas = await Promise.all(areaSources.map(readGeojson));
   const area = areas.length > 0 ? { type: "FeatureCollection", features: areas.flatMap(areaFeatures) } : null;
   if (area && !area.features.some(isPolygon)) throw new Error("The area of interest lacks a Polygon or MultiPolygon.");
   state.labels = labels;
+  state.imagery = imagery;
   state.area = area;
   state.name = fileName;
   state.fixed = false;
@@ -269,6 +273,16 @@ element("setup").addEventListener("submit", (event) => {
 element("example").addEventListener("click", () => {
   working(() => load(EXAMPLE_LABELS, [EXAMPLE_AREA], "Stellenbosch roofs", "labels.geojson", EXAMPLE_ZOOM)).catch(showError);
 });
+
+const linked = linkedFiles(location.search);
+if (linked) {
+  const fileName = linked.labels.split("?")[0].split("/").pop();
+  linkedView = location.hash !== "";
+  working(() => load(linked.labels, linked.areas, fileName, fileName, null, linked.imagery)).catch((error) => {
+    linkedView = false;
+    showError(error);
+  });
+}
 
 element("type-key").addEventListener("change", check);
 element("download-fixed").addEventListener("click", downloadFixed);
