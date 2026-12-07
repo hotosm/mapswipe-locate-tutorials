@@ -267,10 +267,12 @@ function showError(error) {
 element("setup").addEventListener("submit", (event) => {
   event.preventDefault();
   const labelsFile = element("labels-file").files[0];
+  element("check-list").open = true;
   working(() => load(labelsFile, [...element("area-file").files], labelsFile.name, labelsFile.name)).catch(showError);
 });
 
 element("example").addEventListener("click", () => {
+  element("check-list").open = true;
   working(() => load(EXAMPLE_LABELS, [EXAMPLE_AREA], "Stellenbosch roofs", "labels.geojson", EXAMPLE_ZOOM)).catch(showError);
 });
 

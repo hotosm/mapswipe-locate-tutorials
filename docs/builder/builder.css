@@ -237,7 +237,7 @@ body:not(.tile-open):not(.map-editing) #stage-tools, body.map-editing #tool-choi
 #resume-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 #resume-list li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
 #resume-list li div { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
-#settings, #shortcuts { border-top: 1px solid var(--line); padding-top: 12px; }
+#settings, #shortcuts, #check-list { border-top: 1px solid var(--line); padding-top: 12px; }
 #shortcuts dt { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; }
 #shortcuts dl { display: grid; grid-template-columns: fit-content(88px) minmax(0, 1fr); gap: 6px 12px; padding-top: 12px; }
 #shortcuts dl > div:not([hidden]) { display: contents; }
@@ -326,7 +326,7 @@ aside .actions button { flex: 1; }
 .problems:empty { display: none; }
 
 /* Labels checker */
-#checks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+#checks { margin: 0; padding: 12px 0 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 #checks:empty { display: none; }
 #checks li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--line); border-left-width: 4px; border-radius: 6px; font-size: 14px; }
 #checks li.pass { border-left-color: var(--reached); }
