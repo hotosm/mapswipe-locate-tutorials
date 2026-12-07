@@ -9,6 +9,7 @@ const EXAMPLE_AREA = "../examples/files/stellenbosch-roofs-aoi.geojson";
 const EXAMPLE_ZOOM = 19;
 const state = { labels: null, area: null, imagery: null, name: "", fixed: false };
 const element = (id) => document.getElementById(id);
+const openedAtPlace = location.hash !== "";
 let linkedView = false;
 
 const map = new maplibregl.Map({
@@ -279,7 +280,7 @@ element("example").addEventListener("click", () => {
 const linked = linkedFiles(location.search);
 if (linked) {
   const fileName = linked.labels.split("?")[0].split("/").pop();
-  linkedView = location.hash !== "";
+  linkedView = openedAtPlace;
   element("check-list").open = false;
   working(() => load(linked.labels, linked.areas, fileName, fileName, null, linked.imagery)).catch((error) => {
     linkedView = false;
