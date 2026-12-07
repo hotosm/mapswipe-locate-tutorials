@@ -242,7 +242,7 @@ body:not(.tile-open):not(.map-editing) #stage-tools, body.map-editing #tool-choi
 #shortcuts dl { display: grid; grid-template-columns: fit-content(88px) minmax(0, 1fr); gap: 6px 12px; padding-top: 12px; }
 #shortcuts dl > div:not([hidden]) { display: contents; }
 #shortcuts dd { margin: 0; }
-:is(#settings, #shortcuts) > summary { padding: 8px 6px; margin-inline: -6px; font-size: 14px; font-weight: 500; }
+:is(#settings, #shortcuts, #check-list) > summary { padding: 8px 6px; margin-inline: -6px; font-size: 14px; font-weight: 500; }
 #settings .settings-body { display: flex; flex-direction: column; gap: 16px; padding-top: 12px; }
 #value-choices .swatch { flex: none; width: 14px; height: 14px; margin-right: 8px; border-radius: 3px; }
 #tile-bar button { flex: 1; min-width: 0; }

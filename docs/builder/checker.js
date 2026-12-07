@@ -278,6 +278,7 @@ const linked = linkedFiles(location.search);
 if (linked) {
   const fileName = linked.labels.split("?")[0].split("/").pop();
   linkedView = location.hash !== "";
+  element("check-list").open = false;
   working(() => load(linked.labels, linked.areas, fileName, fileName, null, linked.imagery)).catch((error) => {
     linkedView = false;
     showError(error);
